@@ -504,11 +504,13 @@ function modal(html, cls = "") {
   b.addEventListener("click", e => { if (e.target === b || e.target.closest("[data-close]")) b.remove(); });
   $("cFloat").appendChild(b); return b;
 }
-function confirmBox(title, text, okLabel, ok) {
+// extra: optional HTML (e.g. a checkbox) under the text; ok gets the box
+// so it can read it before it's gone.
+function confirmBox(title, text, okLabel, ok, extra = "") {
   const b = modal(`<div class="modalHead"><div class="modalTitle">${esc(title)}</div></div>
-    <div class="modalBody"><div class="muted" style="font-size:var(--t-sm)">${esc(text)}</div>
+    <div class="modalBody"><div class="muted" style="font-size:var(--t-sm)">${esc(text)}</div>${extra}
     <div class="modalFoot"><button class="btn" data-close>Cancel</button><button class="btn danger" data-ok>${esc(okLabel)}</button></div></div>`, "small");
-  b.querySelector("[data-ok]").onclick = () => { b.remove(); ok(); };
+  b.querySelector("[data-ok]").onclick = () => { b.remove(); ok(b); };
 }
 function fit() {}                                    // the page is all chat: CSS sizes it
 function ratioIcon(r) {                                // a little frame in the ratio's shape, as Google Flow shows it
@@ -606,14 +608,21 @@ function chatMenu(id, anchor) {
     const a = ev.target.closest("button")?.dataset.a; if (!a) return; closeFloating();
     if (a === "rename") renameChat(id);
     if (a === "pin") editChat(id, {pinned: !c.pinned});
-    if (a === "delete") confirmBox(`Delete “${c.title}”?`, "Its messages go for good. What it cost stays in the totals and the Credit card. Pictures stay in the library.", "Delete", async () => {
+    if (a === "delete") confirmBox(`Delete “${c.title}”?`, "Its messages go for good. What it cost stays in the totals and the Credit card.", "Delete", async b => {
+      const pictures = b.querySelector("[data-pics]").checked;
       try {
-        const r = await api("/api/chat/delete", {chat: id});
+        const r = await api("/api/chat/delete", {chat: id, pictures});
         delete C.open[id]; delete C.edit[id]; delete C.waiting[id]; totals(r.totals);
         if (C.cur === id) newDraft();
-        await refreshList(); ctoast("Chat deleted.");
+        await refreshList();
+        if (!pictures) return ctoast("Chat deleted.");
+        await loadLib();
+        C.attached = C.attached.filter(x => x.src !== "chat" || C.lib.some(i => same(i, x))); drawComposer();
+        const n = r.deleted.length, k = r.kept.length;
+        ctoast(`Chat deleted with ${n} picture${n === 1 ? "" : "s"}.` +
+               (k ? ` Kept ${r.kept.map(h => "@" + h).join(", ")}: another chat uses ${k === 1 ? "it" : "them"}.` : ""));
       } catch (err) { ctoast(err.message); }
-    });
+    }, `<label class="switch" style="margin-top:var(--s-3)"><input type="checkbox" data-pics><span>Also delete the pictures uploaded in this chat (ones another chat uses are kept; library pictures from the other tabs are never touched)</span></label>`);
   };
   placeNear(m, anchor, true);
 }

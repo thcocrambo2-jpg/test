@@ -165,7 +165,11 @@ class Store:
             self._save()
         return self.get(cid)
 
-    def delete(self, cid) -> None:
+    def delete(self, cid, pictures=False) -> dict:
+        """Drop a chat. pictures=True also deletes the chat uploads its
+        messages used, except any another chat still uses (those are kept).
+        Returns {"deleted": [handle], "kept": [handle]}."""
+        gone, kept = [], []
         with self.lock:
             if str(cid) in self.busy:
                 raise ValueError("That chat is still writing: stop it first.")
@@ -173,7 +177,21 @@ class Store:
             if c is None:
                 raise ValueError("That chat isn't here any more.")
             self.removed.extend(_spend(m) for m in c["messages"] if m.get("cost"))
+            if pictures:
+                mine = _uploads(c)
+                elsewhere = set().union(*(_uploads(o) for o in self.chats.values()))
+                for iid in mine:
+                    if iid not in self.images:
+                        continue
+                    if iid in elsewhere:
+                        kept.append(self.handles.get("chat:" + iid) or self.images[iid]["name"])
+                        continue
+                    e = self.images.pop(iid)
+                    gone.append((iid, e, self.handles.pop("chat:" + iid, None) or e["name"]))
             self._save()
+        for iid, e, _ in gone:
+            _unlink(self.dir / ("%s.%s" % (iid, e["ext"])))
+        return {"deleted": [h for _, _, h in gone], "kept": kept}
 
     def append(self, cid, msg: dict, cut_from=None) -> dict:
         """Add a message (giving it the next id); cut_from = id of a message
@@ -305,10 +323,7 @@ def delete_image(body: dict) -> dict:
             raise ValueError("That picture isn't stored here any more.")
         handle = STORE.handles.pop("chat:" + iid, None)
         STORE._save()
-    try:
-        (STORE.dir / ("%s.%s" % (iid, e["ext"]))).unlink()
-    except FileNotFoundError:
-        pass
+    _unlink(STORE.dir / ("%s.%s" % (iid, e["ext"])))
     return {"id": iid, "name": e["name"], "handle": handle}
 
 
@@ -611,9 +626,26 @@ def edit_chat(body: dict) -> dict:
     return STORE.update(cid, **fields)
 
 
+def _uploads(chat: dict) -> list:
+    """Ids of the chat uploads a chat's messages used, first use first."""
+    out = []
+    for m in chat.get("messages", []):
+        for p in m.get("images") or []:
+            if p.get("src") == "chat" and p.get("id") not in out:
+                out.append(p.get("id"))
+    return out
+
+
+def _unlink(path) -> None:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+
+
 def delete_chat(body: dict) -> dict:
-    STORE.delete(str(body.get("chat") or ""))
-    return {"totals": STORE.totals()}
+    r = STORE.delete(str(body.get("chat") or ""), pictures=bool(body.get("pictures")))
+    return dict(r, totals=STORE.totals())
 
 
 def send_to_queue(origin: str, key: str, instance: str, body: dict) -> dict:
