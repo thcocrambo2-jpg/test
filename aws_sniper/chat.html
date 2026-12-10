@@ -874,16 +874,36 @@ function syncAttached() {
     if (p && !C.attached.some(x => same(x, p))) C.attached.push({src: p.src, id: p.id, handle: p.handle});
   }
 }
-function attach(p) {
+const mentions = (text, h) => new RegExp("@" + h + "(?![A-Za-z0-9_-])", "i").test(text);
+// Attach a picture and put its @handle in the text: at offset `at` (a paste
+// lands where the cursor was), else at the end. Returns the offset just
+// after the handle, so several pasted pictures go in one after another.
+function attach(p, at) {
   if (!C.attached.some(x => same(x, p))) C.attached.push({src: p.src, id: p.id, handle: p.handle});
   const t = $("cInput");
-  if (!new RegExp("@" + p.handle + "(?![A-Za-z0-9_-])", "i").test(t.value)) t.value = (t.value && !/\s$/.test(t.value) ? t.value + " " : t.value) + "@" + p.handle + " ";
+  if (!mentions(t.value, p.handle)) {
+    if (at == null) t.value = (t.value && !/\s$/.test(t.value) ? t.value + " " : t.value) + "@" + p.handle + " ";
+    else {
+      at = Math.min(at, t.value.length);
+      const pre = t.value.slice(0, at), post = t.value.slice(at);
+      const ins = (pre && !/\s$/.test(pre) ? " " : "") + "@" + p.handle + (/^\s/.test(post) ? "" : " ");
+      t.value = pre + ins + post; at += ins.length;
+      if (document.activeElement === t) t.selectionStart = t.selectionEnd = at;
+    }
+  }
   autosize(); drawComposer();
+  return at;
 }
+// Deleting an @handle from the text takes its picture off too. Only a handle
+// that was there before this edit counts: a reused message whose text has a
+// picture's old (since renamed) handle keeps that picture.
+let textBefore = "";
+$("cInput").addEventListener("beforeinput", () => { textBefore = $("cInput").value; });
 $("cInput").addEventListener("input", () => {
   autosize();
   const t = $("cInput"), m = t.value.slice(0, t.selectionStart).match(/@([A-Za-z0-9_-]*)$/);
   m ? openMentions(m[1]) : closeMentions();
+  C.attached = C.attached.filter(p => !(mentions(textBefore, p.handle) && !mentions(t.value, p.handle)));
   syncAttached(); drawComposer();
 });
 $("cInput").addEventListener("keydown", e => {
@@ -940,7 +960,7 @@ $("cModePill").onclick = e => { e.stopPropagation(); modeMenu($("cModePill")); }
 $("cHeadMode").onclick = e => { e.stopPropagation(); modeMenu($("cHeadMode")); };
 
 // pictures: upload, paste, drop
-async function uploadFiles(files) {
+async function uploadFiles(files, at) {             // at: where in the text the handles go (a paste), else the end
   const imgs = files.filter(f => f.type.startsWith("image/"));
   if (!imgs.length) { if (files.length) $("cErr").textContent = "That isn't a picture."; return; }
   $("cErr").textContent = "";
@@ -951,7 +971,7 @@ async function uploadFiles(files) {
       const {image} = await api("/api/chat/upload", {name: s.name, type: s.type, data: await readB64(s.blob)});
       C.lib = [image].concat(C.lib.filter(i => !same(i, image)));
       $("cLibCount").textContent = C.lib.length;
-      attach(image);
+      at = attach(image, at);
     } catch (e) { $("cErr").textContent = (f.name ? f.name + ": " : "") + e.message; }
   }
 }
@@ -960,7 +980,8 @@ $("cFile").onchange = () => { uploadFiles([...$("cFile").files]); $("cFile").val
 document.addEventListener("paste", e => {
   if (tab.hidden) return;
   const files = [...(e.clipboardData || {}).files || []].filter(f => f.type.startsWith("image/"));
-  if (files.length) { e.preventDefault(); uploadFiles(files); }         // plain text pastes as usual
+  const t = $("cInput"), at = e.target === t ? t.selectionStart : undefined;   // pasted into the box: the handle goes at the cursor
+  if (files.length) { e.preventDefault(); uploadFiles(files, at); }     // plain text pastes as usual
 });
 tab.addEventListener("dragover", e => { e.preventDefault(); $("cComposer").classList.add("over"); });
 tab.addEventListener("dragleave", e => { if (!tab.contains(e.relatedTarget)) $("cComposer").classList.remove("over"); });
