@@ -230,17 +230,36 @@ pill's current number.
 prompt v1), **scene-explicit** (Text to prompt v2) and **recreate** (Image
 to prompt v4), each a word-for-word copy of the original with an "IN THIS
 CHAT" section added at the end; the originals are not touched.
-**video-explicit** is for MiniMax H3 (video with sound): the system prompt
+**qwen-explicit** and **ember-lite-explicit** are scene-explicit rewritten
+for Qwen 2.1 and Ember Lite: the same seven parts as plain paragraphs (both
+models render text, so headings could end up printed in the picture), plus
+each model's own prompting rules and an adults-only section. The mode
+doesn't pick the tab: set **Tab** in the ⤒ settings to match. Lines starting
+`#extra` in a base prompt mark what was added to the original and are never
+sent. **video-explicit** is for MiniMax H3 (video with sound): the system prompt
 of Ember's MiniMax Auto Prompt (Hearmeman24's template), word for word, with
 start-picture, duration, explicit and safety rules added. It answers in H3's
 three fields (integrated_multimodal_description with numbered shots,
 overall_soundscape, non_diegetic_music) and has no negative prompt, which H3
 doesn't take. Picture 1 is the start frame; say the length and aspect in the
-message ("8 s, 9:16"), or it writes 5 s in the start picture's shape. Video prompts are copied into a video tab
+message ("8 s, 9:16"), or it writes 5 s in the start picture's shape. **video-wan-explicit** is for Ember's Wan 2.2 tab (image to video, no
+sound, up to 5 s in the start picture's shape). It follows Wan's own image-to-video
+prompt rewriter: one paragraph of 100 words or less, describing only the motion
+and the camera, since the start picture already holds the people and the
+place. It has its own `edit_video-wan-explicit.md`. Video prompts are copied into a video tab
 by hand: they have no ⤒ Queue and are never auto-sent. **Free chat** has no
 base prompt. An edit adds `chat2prompt/edit.md` to the mode (or
 `edit_<mode>.md`, as video-explicit has). Add a mode by adding a file; a
 name starting with `video` is never queued.
+
+**✦ Look** (the pill next to the mode) adds looks to the base prompt: tick
+any number in its menu (kept in this browser). They are the entries of
+`chat2prompt/looks.txt`, each a `#name` line followed by its text, read on
+every send; add a look by adding an entry. The ticked texts go after the
+base prompt under an "ADDED LOOK" heading that tells Qwen to work them into
+the prompt and to let them win over the mode's own look (the brief still
+wins). Free chat has no base prompt, so it gets none. Each message keeps its
+looks: they show under it, and ↩ Reuse and ✎ Edit & resend tick them again.
 
 The **Library** shows every picture on this PC: chat uploads plus the
 Image to prompt and Text to prompt ones (read only; only chat uploads can be
@@ -257,11 +276,21 @@ Send to the app settings, separate from the prompt tabs':
 - **Add an app link**: for a pod the sniper didn't start, as `host:7860`, or
   the app's full link with `#k=KEY` if it asks for a key. Links are kept in
   this browser.
+- **Tab**: where jobs go, one at a time: **Krea 2 V2** (the default),
+  **Ember Lite** (Z-Image), **Qwen 2.1** or **Moss**. The instance's licence
+  must have that tab.
+- **Preset**: the tab's presets as the app lists them. **Default** is
+  Natural Raw 2 on Krea 2 V2 and the app's own default preset on the others;
+  **No preset** sends only the prompt, size, steps and negative, with
+  everything else at the tab's defaults.
 - **Steps**, and **Auto-send** (on by default).
 
-The aspect is the **▭** pill under the message box, 3:4 unless you pick
-another; the list is the app's own once it has been read. Every mode's
-queued prompts get `chat2prompt/negative.json`. Chats, handles and spend are
+Each tab keeps its own preset, steps and size. The size is the **▭** pill
+under the message box: 3:4 on Krea 2 V2 unless you pick another, the
+preset's own size on the other tabs. The list is the tab's own once it has
+been read (Ember Lite's 1080p sizes, Moss's 2 MP square and so on show by
+name). Every mode's queued prompts get `chat2prompt/negative.json`. Ember
+Lite runs at CFG 1, so it ignores the negative. Chats, handles and spend are
 kept in `chat2prompt/chats.json` and chat uploads in `chat2prompt/images/`,
 git-ignored and left out of the friends' zip. A message costs about the same
 as a Text to prompt generation (~$0.006 for a full prompt), however long the

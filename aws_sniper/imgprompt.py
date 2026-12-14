@@ -54,6 +54,9 @@ DEFAULT_MODEL = "qwen"
 # <!-- what it does --> becomes the chip's description and isn't sent.
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 DESC_RE = re.compile(r"^\s*<!--(.*?)-->[ \t]*\r?\n?", re.S)
+# A line starting "#extra" marks a part added on top of the prompt it was
+# copied from (a note for whoever reads the file): it is never sent.
+EXTRA_RE = re.compile(r"^[ \t]*#extra\b.*(?:\r?\n|$)", re.M)
 DEFAULT_PROMPT = "v1"
 FORMATS = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 MIME = {ext: mime for mime, ext in FORMATS.items()}
@@ -96,7 +99,7 @@ def base_prompt(version: str, data: Path = DATA, prefix: str = "base_prompt_gpt_
         raise ValueError("Unknown base prompt %s." % version)
     path = data / ("%s%s.md" % (prefix, version))
     try:
-        text = DESC_RE.sub("", path.read_text(encoding="utf-8"), count=1).strip()
+        text = EXTRA_RE.sub("", DESC_RE.sub("", path.read_text(encoding="utf-8"), count=1)).strip()
     except OSError:
         raise ValueError("Base prompt %s not found: %s is missing." % (version, path)) from None
     if not text:
@@ -342,8 +345,15 @@ def ask_model(session, account: str, model: str, system: str, content: list,
 
 # ── sending a prompt to the app's queue ──────────────────────────────
 
-APP_TAB = "krea_v2_t2i"
-APP_PRESET = "Natural Raw 2"        # every queued job: this preset, batch 1
+APP_TAB = "krea_v2_t2i"             # the default tab, and the only one the Image/Text to prompt pages use
+APP_PRESET = "Natural Raw 2"        # Krea 2 V2's preset unless the page picks another; batch 1 always
+# The text-to-image tabs a prompt can be queued on: feature key -> name.
+# Their size control is called aspect, resolution or output_size (SIZE_FIELDS).
+QUEUE_TABS = {"krea_v2_t2i": "Krea 2 V2", "zimage_t2i": "Ember Lite",
+              "qwen21_t2i": "Qwen 2.1", "moss_t2i": "Moss"}
+TAB_PRESETS = {APP_TAB: APP_PRESET}  # a tab's preset when the page names none; else the app's default
+NO_PRESET = "-"                      # the page's "no preset": the tab's own defaults
+SIZE_FIELDS = ("aspect", "resolution", "output_size")
 NEGATIVE_FILE = DATA / "negative.json"
 APP_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
           "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")    # the tunnel turns away python-urllib
@@ -363,7 +373,7 @@ def negative(path: Path = NEGATIVE_FILE) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
-def _app(origin: str, key: str, method: str, path: str, body=None):
+def _app(origin: str, key: str, method: str, path: str, body=None, tab: str = APP_TAB):
     headers = {"User-Agent": APP_UA, "Accept": "application/json"}
     if key:
         headers["x-ember-key"] = key
@@ -379,32 +389,106 @@ def _app(origin: str, key: str, method: str, path: str, body=None):
         detail = exc.read()[:300].decode(errors="replace")
         if exc.code == 401:
             raise RuntimeError("The app asks for its access key (401): the instance's link has no working #k= key.") from None
-        if exc.code == 403:
-            raise RuntimeError("This instance's licence has no Krea 2 V2 tab (403).") from None
+        if exc.code in (403, 404) and path.startswith(("/schema/", "/tabs/", "/presets/")):
+            raise RuntimeError("This instance's licence has no %s tab (%d)." % (QUEUE_TABS.get(tab, tab), exc.code)) from None
         raise RuntimeError("The app said HTTP %d: %s" % (exc.code, detail)) from None
     except (OSError, ValueError) as exc:
         raise RuntimeError("Can't reach the app at %s (%s)." % (origin, getattr(exc, "reason", exc))) from None
 
 
-def app_options(origin: str, key: str) -> dict:
-    """Whether the instance's Krea 2 V2 tab offers the preset, its step count
-    and aspect, and the aspects the tab accepts."""
-    p = _app(origin, key, "GET", "/presets/" + APP_TAB)
-    has = APP_PRESET in [r["name"] for r in p.get("presets") or []]
-    values = {}
-    if has:
-        values = _app(origin, key, "POST", "/schema/%s/apply" % APP_TAB, {"preset": APP_PRESET}).get("values") or {}
-    return {"preset": APP_PRESET, "has_preset": has, "preset_steps": values.get("steps"),
-            "preset_aspect": values.get("aspect"), "aspects": _aspects(origin, key)}
+def _tab(raw) -> str:
+    tab = str(raw or "").strip() or APP_TAB
+    if tab not in QUEUE_TABS:
+        raise ValueError("Prompts can't be queued on the %s tab." % tab)
+    return tab
 
 
-def _aspects(origin: str, key: str) -> list:
-    """The tab's aspect choices, as the app labels them ("3:4 (Portrait Standard)")."""
-    schema = _app(origin, key, "GET", "/schema/" + APP_TAB) or {}
-    for f in schema.get("fields") or []:
-        if f.get("name") == "aspect":
-            return [str(c) for c in f.get("choices") or []]
-    return []
+def size_key(label: str, seen=()) -> str:
+    """A size choice's short name: its ratio ("3:4 (Portrait Standard)",
+    "1140×1472 (3:4)" and "3:4 · 1792×2400" are all "3:4"), or the whole
+    label when it has none or another choice already took that ratio.
+    chat.html's page sends this back; Text/Image to prompt send labels."""
+    m = re.search(r"\d+:\d+", label)
+    return m.group(0) if m and m.group(0) not in seen else label
+
+
+def _sizes(choices: list) -> list:
+    """[{key, label}] for a tab's size choices, in the app's order."""
+    out, seen = [], set()
+    for c in choices:
+        k = size_key(c, seen)
+        seen.add(k)
+        out.append({"key": k, "label": c})
+    return out
+
+
+def _schema(origin: str, key: str, tab: str) -> dict:
+    return _app(origin, key, "GET", "/schema/" + tab, tab=tab) or {}
+
+
+def _size_field(schema: dict):
+    """(name, choices) of the tab's size control, or (None, [])."""
+    fields = {f.get("name"): f for f in schema.get("fields") or []}
+    for name in SIZE_FIELDS:
+        if name in fields:
+            return name, [str(c) for c in fields[name].get("choices") or []]
+    return None, []
+
+
+def _presets(origin: str, key: str, schema: dict, tab: str):
+    """([preset names], the app's default) for the tab's preset list."""
+    ptab = schema.get("presetTab")
+    if not ptab:
+        return [], None
+    p = _app(origin, key, "GET", "/presets/" + ptab, tab=tab) or {}
+    return [r["name"] for r in p.get("presets") or []], p.get("default")
+
+
+def _pick_preset(want, names: list, default, tab: str) -> str:
+    """The preset a job uses: the page's pick, else TAB_PRESETS', else the
+    app's default; '' for none (the tab's own defaults)."""
+    want = str(want or "").strip()
+    if want == NO_PRESET:
+        return ""
+    if want:
+        if want not in names:
+            raise ValueError("Preset %s isn't on offer on this instance's %s tab." % (want, QUEUE_TABS[tab]))
+        return want
+    fixed = TAB_PRESETS.get(tab)
+    if fixed:
+        return fixed                       # checked when it's applied, as before
+    return default if default in names else ""
+
+
+def _apply(origin: str, key: str, tab: str, preset: str) -> dict:
+    return _app(origin, key, "POST", "/schema/%s/apply" % tab, {"preset": preset}, tab=tab).get("values") or {}
+
+
+def app_options(origin: str, key: str, tab=None, preset=None) -> dict:
+    """A tab on the instance: its presets and which one a job would use, that
+    preset's steps and size, and the sizes the tab accepts (aspects: labels,
+    sizes: [{key, label}])."""
+    tab = _tab(tab)
+    schema = _schema(origin, key, tab)
+    field, choices = _size_field(schema)
+    names, default = _presets(origin, key, schema, tab)
+    try:
+        chosen = _pick_preset(preset, names, default, tab)
+    except ValueError:
+        chosen = _pick_preset(None, names, default, tab)    # a preset gone from the list: show what would run instead
+    has = not chosen or chosen in names
+    values = _apply(origin, key, tab, chosen) if chosen and has else {}
+    size = values.get(field) if field else None
+    return {"tab": tab, "tab_name": QUEUE_TABS[tab], "preset": chosen or None, "has_preset": has,
+            "presets": names, "default_preset": default, "size_field": field,
+            "preset_steps": values.get("steps"), "preset_aspect": size,
+            "preset_size_key": next((s["key"] for s in _sizes(choices) if s["label"] == size), None),
+            "aspects": choices, "sizes": _sizes(choices)}
+
+
+def _aspects(origin: str, key: str, tab: str = APP_TAB) -> list:
+    """The tab's size choices, as the app labels them ("3:4 (Portrait Standard)")."""
+    return _size_field(_schema(origin, key, tab))[1]
 
 
 MAX_STEPS = 150
@@ -424,8 +508,8 @@ def _steps(raw):
 
 
 def send_to_queue(origin: str, key: str, instance: str, body: dict) -> dict:
-    """The record's prompt -> a Krea 2 V2 job (Natural Raw 2, batch 1, the page's
-    steps/aspect if set), moved to the top."""
+    """The record's prompt -> a job on the page's tab (Krea 2 V2, Natural Raw 2,
+    batch 1, the page's steps/aspect if set), moved to the top."""
     rec = LOG.find(body.get("time"))
     if not rec:
         raise ValueError("That prompt isn't in the history any more.")
@@ -438,31 +522,46 @@ def send_to_queue(origin: str, key: str, instance: str, body: dict) -> dict:
 
 def queue_text(origin: str, key: str, instance: str, text: str, body: dict,
                negative_file: Path = NEGATIVE_FILE) -> dict:
-    """A prompt -> a Krea 2 V2 job (Natural Raw 2, batch 1, body's steps/aspect
-    if set, negative_file's negative: each tab passes its own), moved to the
-    top of the instance's queue."""
+    """A prompt -> a job on body's tab (Krea 2 V2 unless it names another),
+    with body's preset (else the tab's: see _pick_preset), batch 1, body's
+    steps / size if set and negative_file's negative (each page passes its
+    own), moved to the top of the instance's queue. The size may be a label
+    or a size_key."""
+    tab = _tab(body.get("tab"))
+    name = QUEUE_TABS[tab]
     steps = _steps(body.get("steps"))
-    aspect = str(body.get("aspect") or "").strip() or None
-    if aspect and aspect not in _aspects(origin, key):    # the app would quietly use 3:4 instead
-        raise ValueError("This instance has no %s aspect." % aspect)
-    preset = APP_PRESET
-    applied = _app(origin, key, "POST", "/schema/%s/apply" % APP_TAB, {"preset": preset})
-    values = applied.get("values") or {}
-    if not values:
-        raise ValueError("Preset %s isn't on offer on this instance." % preset)
-    values.update(prompt=text, batch_count=1)      # everything else: the preset's own
+    schema = _schema(origin, key, tab)
+    field, choices = _size_field(schema)
+    want, size = str(body.get("aspect") or "").strip(), None
+    if want:                                               # the app would quietly use its default instead
+        if not field:
+            raise ValueError("The %s tab has no size control." % name)
+        sizes = _sizes(choices)
+        size = next((s["label"] for s in sizes if want in (s["label"], s["key"])), None)
+        if not size:
+            raise ValueError("This instance's %s tab has no %s size (it offers %s)."
+                             % (name, want, ", ".join(s["key"] for s in sizes) or "none"))
+    names, default = _presets(origin, key, schema, tab)
+    preset = _pick_preset(body.get("preset"), names, default, tab)
+    values = {}
+    if preset:
+        values = _apply(origin, key, tab, preset)
+        if not values:
+            raise ValueError("Preset %s isn't on offer on this instance's %s tab." % (preset, name))
+    values.update(prompt=text, batch_count=1)      # everything else: the preset's own, or the tab's
     if steps is not None:
         values["steps"] = steps                            # the page's override beats the preset
-    if aspect:
-        values["aspect"] = aspect                          # so does the aspect
+    if size:
+        values[field] = size                               # so does the size
     neg = negative(negative_file)
     if neg:
         values["negative"] = neg
-    job = _app(origin, key, "POST", "/tabs/%s/generate" % APP_TAB, {"values": values})["jobId"]
+    job = _app(origin, key, "POST", "/tabs/%s/generate" % tab, {"values": values, "preset": preset},
+               tab=tab)["jobId"]
     moved = _app(origin, key, "POST", "/jobs/%s/move" % job, {"to": "top"})
-    sent = {"time": time.time(), "instance": instance, "job": job, "preset": preset,
-            "aspect": values.get("aspect"), "steps": values.get("steps"),
-            "negative": "negative.json" if neg else "preset"}
+    sent = {"time": time.time(), "instance": instance, "job": job, "tab": tab, "tab_name": name,
+            "preset": preset or "none", "aspect": values.get(field) if field else None,
+            "steps": values.get("steps"), "negative": "negative.json" if neg else "preset"}
     return {"sent": sent, "message": (moved or {}).get("message") or ""}
 
 

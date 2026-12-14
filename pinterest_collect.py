@@ -8,7 +8,8 @@ It asks for the search text and a folder name, then saves:
   * 25 close-ups from any year, preferring pins whose caption or
     Pinterest's image description mentions face / close / portrait etc.
 
-A plain folder name goes under Downloads\\del; a full path is used as-is.
+A plain folder name goes under $PINTEREST_COLLECT_DIR (default:
+~/Downloads/pinterest); a full path is used as-is.
 Needs gallery-dl:  pip install gallery-dl --index-url https://pypi.org/simple
 """
 import glob
@@ -34,6 +35,15 @@ NOT_REAL = re.compile(
     r"fake|art|artwork|painting|drawing|sketch|cartoon|lookalike)\b", re.I)
 CLOSE = re.compile(r"close|face|portrait|headshot|selfie|smile|eyes", re.I)
 
+# where a plain folder name goes
+BASE_DIR = Path(os.environ.get("PINTEREST_COLLECT_DIR")
+                or Path.home() / "Downloads" / "pinterest").expanduser()
+
+def name_matcher(query):
+    """True when a text contains every word of the query as a whole word."""
+    words = [re.compile(r"\b" + re.escape(w) + r"\b", re.I) for w in query.split()]
+    return lambda text: all(w.search(text) for w in words)
+
 
 def search(query):
     """Return (image_url, pin_metadata) for a Pinterest search via gallery-dl -j."""
@@ -54,7 +64,7 @@ def search(query):
             if isinstance(e, list) and len(e) >= 3 and e[0] == 3 and isinstance(e[2], dict)]
 
 
-def candidates(queries, name_word, seen):
+def candidates(queries, has_name, seen):
     out = []
     for q in queries:
         for img_url, p in search(q):
@@ -64,7 +74,7 @@ def candidates(queries, name_word, seen):
             seen.add(sig)
             text = " ".join(str(p.get(k) or "") for k in ("title", "description", "grid_title"))
             board = str((p.get("board") or {}).get("name", ""))
-            if NOT_REAL.search(text) or name_word not in (text + " " + board).lower():
+            if NOT_REAL.search(text) or not has_name(text + " " + board):
                 continue
             alt = " ".join(str(p.get(k) or "") for k in ("auto_alt_text", "seo_alt_text"))
             try:
@@ -111,20 +121,20 @@ def main():
     if not query or not folder_name:
         sys.exit("Both the search text and the folder name are needed.")
 
-    folder = Path(folder_name)
+    folder = Path(folder_name).expanduser()
     if not folder.is_absolute():
-        folder = Path.home() / "Downloads" / "del" / folder_name
+        folder = BASE_DIR / folder_name
     folder.mkdir(parents=True, exist_ok=True)
 
-    prefix = re.sub(r"\W+", "_", query.split()[0].lower())
-    name_word = query.split()[0].lower()
+    prefix = re.sub(r"\W+", "_", query.lower()).strip("_")
+    has_name = name_matcher(query)
     # repeats are checked against pictures already in the folder too
     have = {hashlib.md5(Path(f).read_bytes()).hexdigest()
             for f in glob.glob(str(folder / "*")) if os.path.isfile(f)}
     seen = set()
 
     print("Searching for regular pictures...")
-    regular = candidates([query, f"{query} photos", f"{query} photoshoot"], name_word, seen)
+    regular = candidates([query, f"{query} photos", f"{query} photoshoot"], has_name, seen)
     old = [c for c in regular if c[0].year <= 2022]
     newer = sorted(c for c in regular if c[0].year > 2022)
     got = download(old + newer, REGULAR, folder, prefix, have)
@@ -134,7 +144,7 @@ def main():
 
     print("Searching for close-ups...")
     close = candidates([f"{query} close up", f"{query} face", f"{query} closeup face"],
-                       name_word, seen)
+                       has_name, seen)
     worded = [c for c in close if c[2]]
     other = [c for c in close if not c[2]]
     got_c = download(worded + other, CLOSEUPS, folder, prefix + "_closeup", have)

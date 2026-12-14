@@ -361,6 +361,7 @@ body { background:var(--c-bg); color:var(--c-text); font:var(--t-md)/var(--lh-no
           <input type="file" id="cFile" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
           <button class="btn ghost icon sm" id="cLibBtn" title="Pick from the library">🖼</button>
           <button class="pill" id="cModePill" data-float title="Base prompt for this chat"></button>
+          <button class="pill" id="cLookPill" data-float title="Looks added to the base prompt (tick any number)"></button>
           <button class="pill" id="cAspectPill" data-float title="Aspect ratio of queued pictures"></button>
           <button class="pill" id="cCountPill" data-float title="How many prompts one message writes: separate Qwen calls side by side"></button>
           <span class="grow"></span>
@@ -464,6 +465,7 @@ const money = v => v == null ? "—" : "$" + (v > 0 && v < 0.01 ? v.toFixed(4) :
 const words = s => ((s || "").trim().match(/\S+/g) || []).length;
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const imgUrl = (src, id) => `/api/chat/image?src=${encodeURIComponent(src)}&id=${encodeURIComponent(id)}`;
+const thumbUrl = (src, id) => imgUrl(src, id) + "&thumb=1";   // small JPEG for tiles; full size only in the viewer
 const libBy = h => C.lib.find(i => i.handle.toLowerCase() === String(h).toLowerCase());
 const same = (a, b) => a.src === b.src && a.id === b.id;
 const chat = () => (C.cur && C.open[C.cur]) || null;
@@ -478,7 +480,7 @@ function ctoast(msg) {
   const t = document.createElement("div"); t.className = "ctoast"; t.textContent = msg;
   host.appendChild(t); setTimeout(() => t.remove(), 3200);
 }
-const tile = p => `<div class="tile"><img src="${imgUrl(p.src, p.id)}" alt="" loading="lazy" onerror="this.remove()"><span class="h">@${esc(p.handle)}</span></div>`;
+const tile = p => `<div class="tile"><img src="${thumbUrl(p.src, p.id)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"><span class="h">@${esc(p.handle)}</span></div>`;
 const withMentions = text => esc(text).replace(/@([A-Za-z0-9_-]{1,32})/g, (m, h) => libBy(h) ? `<span class="mention">@${esc(h)}</span>` : m);
 function closeFloating() {
   $("cFloat").querySelectorAll(".menu,.pop").forEach(e => e.remove());
@@ -514,7 +516,8 @@ function confirmBox(title, text, okLabel, ok, extra = "") {
 }
 function fit() {}                                    // the page is all chat: CSS sizes it
 function ratioIcon(r) {                                // a little frame in the ratio's shape, as Google Flow shows it
-  const [w, h] = String(r).split(":").map(Number), k = 12 / Math.max(w || 1, h || 1);
+  const m = String(r).match(/(\d+)\s*[:×x]\s*(\d+)/);           // "3:4", or a size like "1080×1920 (1080p portrait)"
+  const [w, h] = m ? [Number(m[1]), Number(m[2])] : [1, 1], k = 12 / Math.max(w || 1, h || 1);
   return `<span class="ratio"><i style="width:${Math.max(5, Math.round((w || 1) * k))}px;height:${Math.max(5, Math.round((h || 1) * k))}px"></i></span>`;
 }
 function fades() {
@@ -688,6 +691,7 @@ function userTurn(c, m) {
     ${t ? `<div class="quote" data-jump="${t.id}" title="Show the version this edits">✎ editing v${t.v || "?"} · <span class="ell">${esc((t.prompt || "").slice(0, 80))}…</span></div>` : ""}
     ${m.images && m.images.length ? `<div class="thumbs">${m.images.map(tile).join("")}</div>` : ""}
     ${m.text ? `<div class="bubble">${withMentions(m.text)}</div>` : ""}
+    ${m.looks && m.looks.length ? `<div class="faint" style="font-size:var(--t-2xs)">✦ ${m.looks.map(esc).join(" · ")}</div>` : ""}
     ${m.id === "pending" ? "" : `<div class="acts"><button class="btn ghost sm" data-resend="${m.id}" ${busy ? "disabled" : ""} title="Change this message and send it again: its reply is replaced">✎ Edit &amp; resend</button>
       <button class="btn ghost sm" data-reuse="${m.id}" title="Put this message and its pictures in the box again, as a new message">↩ Reuse</button>
       <button class="btn ghost sm" data-copyu="${m.id}">⧉ Copy</button></div>`}</div>`;
@@ -695,7 +699,7 @@ function userTurn(c, m) {
 function asstTurn(c, m) {
   const live = !!m.live, busy = !!C.streams[c.id];
   const sp = live ? liveSplit(m.text) : {talk: m.talk || "", prompt: m.prompt};
-  const meta = !live && m.tokens_out != null ? `${modeLabel(m.mode)} · ${(m.tokens_in || 0).toLocaleString()} in / ${(m.tokens_out || 0).toLocaleString()} out${m.estimated ? " (estimated)" : ""} · ${money(m.cost)} · ${m.seconds} s` : "";
+  const meta = !live && m.tokens_out != null ? `${modeLabel(m.mode)}${m.looks && m.looks.length ? " ✦ " + m.looks.map(esc).join(", ") : ""} · ${(m.tokens_in || 0).toLocaleString()} in / ${(m.tokens_out || 0).toLocaleString()} out${m.estimated ? " (estimated)" : ""} · ${money(m.cost)} · ${m.seconds} s` : "";
   const skip = (sp.talk || "").startsWith("SKIP:") || (sp.prompt || "").startsWith("SKIP:");
   let html = `<div class="aturn" data-msg="${m.id}">`;
   if (sp.talk) html += `<div class="talk">${skip ? `<span class="pill warning">skipped</span> ` : ""}${withMentions(sp.talk)}</div>`;
@@ -716,7 +720,7 @@ function asstTurn(c, m) {
         ${m.stopped ? `<span class="pill warning">stopped</span>` : ""}
         ${m.cut ? `<span class="pill warning" title="It reached the reply length limit before the end">cut off</span>` : ""}
         ${m.queueState === "sending" ? `<span class="pill accent"><span class="spinner"></span> queueing</span>` : ""}
-        ${q ? `<span class="pill success" title="${esc((m.queued || []).map(s => `${new Date(s.time * 1000).toLocaleString()} · ${s.instance} · job ${s.job}`).join("\n"))}">queued${q > 1 ? " ×" + q : ""}</span>` : ""}
+        ${q ? `<span class="pill success" title="${esc((m.queued || []).map(s => `${new Date(s.time * 1000).toLocaleString()} · ${s.tab_name || "Krea 2 V2"} · ${s.instance} · job ${s.job}`).join("\n"))}">queued${q > 1 ? " ×" + q : ""}</span>` : ""}
         <span class="faint">${words(sp.prompt).toLocaleString()} words</span>
       </div>
       <div class="ptext${open ? " open" : ""}" id="cpt-${m.id}">${body}</div>
@@ -724,7 +728,7 @@ function asstTurn(c, m) {
         <button class="btn sm${target ? " primary" : ""}" data-edit="${m.id}" ${dis || (skip ? "disabled" : "")} title="Send only this prompt as context with your next message">✎ ${target ? "Editing this" : "Edit"}</button>
         <button class="btn ghost sm" data-copy="${m.id}" ${dis}>⧉ Copy</button>
         <button class="btn ghost sm" data-save="${m.id}" ${dis}>⤓ Save .txt</button>
-        ${isVideo(m) ? "" : `<button class="btn ghost sm" data-queue="${m.id}" ${dis || (skip || m.queueState ? "disabled" : "")} title="Krea 2 V2 · Natural Raw 2 · batch 1, top of the queue (the ⤒ Auto pill at the top for instance and steps, ▭ under the message box for aspect)">⤒ Queue</button>`}
+        ${isVideo(m) ? "" : `<button class="btn ghost sm" data-queue="${m.id}" ${dis || (skip || m.queueState ? "disabled" : "")} title="${esc(curTab().name)} · ${esc(presetLabel(opts(pickTarget())))} · batch 1, top of the queue (the ⤒ Auto pill at the top for instance, tab, preset and steps, ▭ under the message box for size)">⤒ Queue</button>`}
         <button class="btn ghost sm" data-regen="${m.id}" ${dis || (busy ? "disabled" : "")}>↻ Regenerate</button>
         <span class="grow"></span>
         ${live ? "" : `<button class="btn ghost sm" data-open="${m.id}">${m.open ? "Show less" : "Show all"}</button>`}
@@ -738,6 +742,18 @@ function asstTurn(c, m) {
   return html + `</div>`;
 }
 function drawConvIf(cid) { if (C.cur === cid) drawConv(); }
+// Show which prompt is being edited without rebuilding the conversation.
+// A full drawConv makes every picture in the chat decode again; a few of
+// those on a phone run the tab out of memory and the browser reloads it.
+function markTarget() {
+  const c = chat(); if (!c) return;
+  for (const card of $("cCol").querySelectorAll(".pcard")) {
+    const id = +card.id.slice(6), on = C.edit[c.id] === id;            // id="ccard-<n>"
+    card.classList.toggle("target", on);
+    const b = card.querySelector("[data-edit]");
+    if (b) { b.classList.toggle("primary", on); b.textContent = on ? "✎ Editing this" : "✎ Edit"; }
+  }
+}
 const rafs = {};
 function drawLive(cid) {
   if (C.cur !== cid || rafs[cid]) return;
@@ -767,8 +783,11 @@ $("cCol").addEventListener("click", e => {
   const c = chat(); if (!c) return;
   const d = b.dataset, find = id => c.messages.find(x => String(x.id) === String(id));
   if (d.jump) jump(d.jump);
-  else if (d.edit) { C.edit[c.id] = C.edit[c.id] === +d.edit ? null : +d.edit; C.resend = null; drawConv(); drawComposer(); $("cInput").focus(); }
-  else if (d.open) { const m = find(d.open); m.open = !m.open; drawConv(); }
+  else if (d.edit) { C.edit[c.id] = C.edit[c.id] === +d.edit ? null : +d.edit; C.resend = null; markTarget(); drawComposer(); $("cInput").focus(); }
+  else if (d.open) {
+    const m = find(d.open); m.open = !m.open;
+    $("cpt-" + m.id)?.classList.toggle("open", m.open); b.textContent = m.open ? "Show less" : "Show all";
+  }
   else if (d.copy) copy(find(d.copy).prompt);
   else if (d.copyt) copy(find(d.copyt).text || find(d.copyt).talk || "");
   else if (d.copyu) copy(find(d.copyu).text || "");
@@ -781,10 +800,11 @@ $("cCol").addEventListener("click", e => {
     $("cInput").value = u.text || "";
     C.attached = (u.images || []).map(p => ({src: p.src, id: p.id, handle: (C.lib.find(i => same(i, p)) || p).handle}));
     C.resend = null;
+    if (u.looks) setLooks(u.looks, false);
     const base = u.edit_of != null && c.messages.find(x => x.id === u.edit_of && x.prompt);
     C.edit[c.id] = base ? base.id : null;              // an edit comes back editing the same version
     if (u.edit_of != null && !base) ctoast("The version this message edited is gone: it goes as a fresh message.");
-    autosize(); drawConv(); drawComposer();
+    autosize(); markTarget(); drawComposer();
     const t = $("cInput"); t.focus(); t.selectionStart = t.selectionEnd = t.value.length;
   }
 });
@@ -799,7 +819,8 @@ function fillFrom(c, u) {
   C.attached = (u.images || []).map(p => ({src: p.src, id: p.id, handle: (C.lib.find(i => same(i, p)) || p).handle}));
   C.edit[c.id] = u.edit_of ?? null;
   C.resend = u.id;
-  autosize(); drawConv(); drawComposer();
+  if (u.looks) setLooks(u.looks, false);
+  autosize(); markTarget(); drawComposer();
 }
 
 // ── composer ─────────────────────────────────────────────────────────
@@ -816,7 +837,13 @@ function drawComposer() {
   $("cEditChip").innerHTML = chips.join(`<span style="width:1px;align-self:stretch;background:var(--c-accent-line)"></span>`);
   $("cAttach").innerHTML = C.attached.map(p => `<span class="achip">${tile(p)}<span>@${esc(p.handle)}</span><button data-unattach="${esc(p.src + ":" + p.id)}" title="Remove">✕</button></span>`).join("");
   $("cModePill").innerHTML = `<b>${esc(modeLabel(curMode()))}</b>${t && curMode() !== "free" ? " · edit" : ""}<span class="caret"></span>`;
-  $("cAspectPill").innerHTML = `${ratioIcon(aspect())}<b>${esc(aspect())}</b><span class="caret"></span>`;
+  const lk = pickedLooks();
+  $("cLookPill").innerHTML = `<span>✦</span><b>${lk.length === 0 ? "Look" : lk.length === 1 ? esc(lk[0]) : lk.length + " looks"}</b><span class="caret"></span>`;
+  $("cLookPill").classList.toggle("accent", lk.length > 0 && curMode() !== "free");
+  $("cLookPill").title = lk.length ? (curMode() === "free" ? "Free chat has no base prompt: looks aren't added. " : "Added to the base prompt: ") + lk.join(", ")
+    : "Looks added to the base prompt (tick any number)";
+  $("cAspectPill").innerHTML = `${ratioIcon(aspect())}<b>${esc(sizeLabel())}</b><span class="caret"></span>`;
+  $("cAspectPill").title = `Size of pictures queued on ${curTab().name}`;
   $("cCountPill").innerHTML = `<b>×${count()}</b><span class="caret"></span>`;
   $("cInput").placeholder = t ? `Say what to change in v${t.v}, e.g. "shorter hair, night time" · @ to add a picture` : "Message Qwen · @ to mention a picture";
   const text = $("cInput").value.trim(), wait = (cid && C.waiting[cid]) || [];
@@ -829,7 +856,7 @@ function drawComposer() {
       <span class="faint">${w.attached.length ? w.attached.length + " pic" + (w.attached.length === 1 ? "" : "s") + " · " : ""}${esc(modeLabel(w.mode))}${w.n > 1 ? " · ×" + w.n : ""}</span>
       <button data-unwait="${w.id}" title="Remove from the line">✕</button></div>`).join("") : "";
   const n = C.attached.length, free = curMode() === "free", ctx = t ? 1500 : 0;
-  const tin = (free ? 200 : 3000) + text.length / 4 + 1100 * n + ctx, tout = free ? 250 : 1350;
+  const tin = (free ? 200 : 3000 + lookChars() / 4) + text.length / 4 + 1100 * n + ctx, tout = free ? 250 : 1350;
   $("cCost").textContent = text || n ? "≈ " + money(count() * (tin * C.price.in + tout * C.price.out) / 1e6) : "";
   $("cStarters").innerHTML = [
     ["Recreate a photo", "recreate @", "recreate"], ["Scene from a brief", "28-year-old woman in a mustard cotton kurta on a balcony swing at dusk, laughing at a friend off-camera, phone photo"],
@@ -841,8 +868,8 @@ C.price = {in: 0.53, out: 2.66};
 $("cComposer").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const c = chat();
-  if ("clearedit" in b.dataset) { if (c) C.edit[c.id] = null; drawConv(); drawComposer(); }
-  else if ("cancelresend" in b.dataset) { C.resend = null; $("cInput").value = ""; C.attached = []; if (c) C.edit[c.id] = null; autosize(); drawConv(); drawComposer(); }
+  if ("clearedit" in b.dataset) { if (c) C.edit[c.id] = null; markTarget(); drawComposer(); }
+  else if ("cancelresend" in b.dataset) { C.resend = null; $("cInput").value = ""; C.attached = []; if (c) C.edit[c.id] = null; autosize(); markTarget(); drawComposer(); }
   else if (b.dataset.jump) jump(b.dataset.jump);
   else if (b.dataset.unwait && c) { C.waiting[c.id] = (C.waiting[c.id] || []).filter(w => String(w.id) !== b.dataset.unwait); drawComposer(); }
   else if (b.dataset.unattach) {
@@ -957,6 +984,42 @@ function modeMenu(anchor) {
   placeNear(m, anchor, false);
 }
 $("cModePill").onclick = e => { e.stopPropagation(); modeMenu($("cModePill")); };
+
+// looks: chat2prompt/looks.txt, any number ticked (this browser), added after the base prompt
+const allLooks = () => (C.cfg && C.cfg.looks) || [];
+const pickedLooks = () => store.get("c.looks", []).filter(n => allLooks().some(l => l.name === n));
+const lookChars = () => pickedLooks().reduce((a, n) => a + (allLooks().find(l => l.name === n) || {text: ""}).text.length, 0);
+function setLooks(names, redraw = true) {
+  store.set("c.looks", allLooks().map(l => l.name).filter(n => names.includes(n)));
+  if (redraw) drawComposer();
+}
+function lookMenu(anchor) {
+  closeFloating(); if (!C.cfg) return;
+  const m = document.createElement("div"); m.className = "menu"; m.id = "cLookMenu"; m.style.minWidth = "300px"; m.style.maxWidth = "380px";
+  const draw = () => {
+    const on = pickedLooks(), all = allLooks();
+    m.innerHTML = (all.length ? all.map(l => `<button data-look="${esc(l.name)}"><span class="tick">${on.includes(l.name) ? "☑" : "☐"}</span>
+      <span><b>${esc(l.name)}</b><small>${esc(l.text.length > 110 ? l.text.slice(0, 110) + "…" : l.text)}</small></span></button>`).join("")
+      : `<div class="muted" style="padding:8px 10px">${C.cfg.looks ? "No looks yet: add them to looks.txt." : "The server is older than this page: restart it (python3 aws_sniper/server.py) to see the looks."}</div>`) +
+      (on.length ? `<button data-lookclear><span class="tick"></span><span>Clear all</span></button>` : "") +
+      `<hr><div class="faint" style="padding:6px 10px">Added to the base prompt from your next message</div>`;
+  };
+  draw();
+  m.onclick = ev => {
+    ev.stopPropagation();                              // the redraw detaches the clicked row: don't let it read as an outside click
+    if (ev.target.closest("[data-lookclear]")) { setLooks([]); draw(); return; }
+    const k = ev.target.closest("[data-look]")?.dataset.look; if (k == null) return;
+    const on = pickedLooks();
+    setLooks(on.includes(k) ? on.filter(n => n !== k) : on.concat(k)); draw();
+  };
+  placeNear(m, anchor, false);
+  api("/api/chat").then(cfg => {                       // looks.txt may have changed since the page loaded
+    C.cfg.looks = cfg.looks; C.cfg.looks_file = cfg.looks_file;
+    if (m.isConnected) { draw(); placeNear(m, anchor, false); }
+    drawComposer();
+  }).catch(() => {});
+}
+$("cLookPill").onclick = e => { e.stopPropagation(); if ($("cLookMenu")) { closeFloating(); return; } lookMenu($("cLookPill")); };
 $("cHeadMode").onclick = e => { e.stopPropagation(); modeMenu($("cHeadMode")); };
 
 // pictures: upload, paste, drop
@@ -1004,7 +1067,7 @@ async function send() {
     } catch (e) { $("cErr").textContent = e.message; return; }
   }
   const cid = c.id;
-  const draft = {id: ++C.waitSeq, text, attached: C.attached.slice(), resend: C.resend, editOf: C.edit[cid] ?? null, mode: c.mode, account: acct(), n: count()};
+  const draft = {id: ++C.waitSeq, text, attached: C.attached.slice(), resend: C.resend, editOf: C.edit[cid] ?? null, mode: c.mode, account: acct(), n: count(), looks: pickedLooks()};
   if (C.streams[cid] || (C.waiting[cid] || []).length) {
     if (draft.resend != null) { $("cErr").textContent = "Wait for the reply to finish before changing an earlier message."; return; }
     (C.waiting[cid] = C.waiting[cid] || []).push(Object.assign(draft, {queued: true}));
@@ -1037,7 +1100,7 @@ async function run(cid, draft) {
   const c = C.open[cid];
   if (draft.queued && draft.editOf != null) draft.editOf = newest(c, draft.editOf);
   const {text, resend, editOf} = draft;
-  const body = {chat: cid, text, images: draft.attached.map(p => ({src: p.src, id: p.id})), account: draft.account, mode: draft.mode, n: draft.n || 1};
+  const body = {chat: cid, text, images: draft.attached.map(p => ({src: p.src, id: p.id})), account: draft.account, mode: draft.mode, n: draft.n || 1, looks: draft.looks || []};
   if (editOf != null) body.edit_of = editOf;
   if (resend != null) body.resend_of = resend;
   const keep = c.messages.slice();
@@ -1133,7 +1196,16 @@ $("cStop").onclick = () => { if (C.cur) stop(C.cur); };
 // the settings popover for a pod the sniper didn't start (host:7860, optional #k=KEY).
 const NR2_STEPS = 20;                                 // Natural Raw 2's own steps (prod DB, 11-22), shown until an app is read
 const ASPECTS = ["1:1", "3:4", "4:3", "2:3", "3:2", "9:16", "16:9"];   // until the app's own list is read
-const aspect = () => store.get("c.ar", "3:4");
+// The tabs a prompt can go to (imgprompt.QUEUE_TABS). One at a time; Krea 2 V2 by default.
+// Each keeps its own preset, steps and size: Krea 2 V2 under the old keys (c.ar, c.steps), the rest under key.tab.
+const TABS = [{key: "krea_v2_t2i", name: "Krea 2 V2", preset: "Natural Raw 2"},
+              {key: "zimage_t2i", name: "Ember Lite"}, {key: "qwen21_t2i", name: "Qwen 2.1"}, {key: "moss_t2i", name: "Moss"}];
+const NO_PRESET = "-";                                // imgprompt.NO_PRESET: the tab's own defaults
+const curTab = () => TABS.find(t => t.key === store.get("c.tab", TABS[0].key)) || TABS[0];
+const tabKey = k => curTab().key === TABS[0].key ? k : k + "." + curTab().key;
+const curPreset = () => store.get("c.preset." + curTab().key, "");     // "" = Natural Raw 2 on Krea 2 V2, else the app's default
+const aspect = () => store.get(tabKey("c.ar"), curTab().key === TABS[0].key ? "3:4" : "");   // "" = the preset's size
+const optKey = t => t.key + "|" + curTab().key + "|" + curPreset();
 const MAX_COUNT = 4;                                  // chatprompt.MAX_COUNT
 // ×N belongs to this browser tab (sessionStorage): another tab keeps its own, a reload keeps it.
 const tabStore = {
@@ -1152,17 +1224,30 @@ function targets() {
 function pickTarget() { const rows = targets(); return rows.find(t => t.key === store.get("c.inst", null)) || rows[0] || null; }
 const where = t => t.link ? "link=" + encodeURIComponent(t.link) : "id=" + encodeURIComponent(t.id);
 const reading = {};
-const needsRead = t => !C.appOpts[t.key] || !!C.appOpts[t.key].error;
-function appOpts(t) {                                  // the target's preset steps and aspect list: read once, retried after an error
-  if (!needsRead(t)) return Promise.resolve(C.appOpts[t.key]);
-  return reading[t.key] = reading[t.key] || api("/api/chat/app?" + where(t))
-    .catch(err => ({aspects: [], error: err.message}))
+const needsRead = t => !C.appOpts[optKey(t)] || !!C.appOpts[optKey(t)].error;
+const opts = t => t && C.appOpts[optKey(t)];
+function appOpts(t) {                                  // the target tab's presets, preset steps and sizes: read once, retried after an error
+  const k = optKey(t), steps = tabKey("c.presetSteps");
+  if (!needsRead(t)) return Promise.resolve(C.appOpts[k]);
+  return reading[k] = reading[k] || api("/api/chat/app?" + where(t) + "&tab=" + encodeURIComponent(curTab().key)
+      + "&preset=" + encodeURIComponent(curPreset()))
+    .catch(err => ({aspects: [], sizes: [], presets: [], error: err.message}))
     .then(o => {
-      C.appOpts[t.key] = o; delete reading[t.key];
-      if (o.preset_steps != null) store.set("c.presetSteps", o.preset_steps);
+      C.appOpts[k] = o; delete reading[k];
+      if (o.preset_steps != null) store.set(steps, o.preset_steps);
       return o;
     });
 }
+function presetSteps(o) {                              // the preset's steps: as read, else the last read, else Natural Raw 2's
+  return o && o.preset_steps != null ? o.preset_steps : store.get(tabKey("c.presetSteps"), curTab().key === TABS[0].key ? NR2_STEPS : null);
+}
+function presetLabel(o) {                              // what a job would use, for titles and toasts
+  const p = curPreset();
+  if (p === NO_PRESET) return "no preset";
+  if (p) return p;
+  return o && o.preset ? o.preset : curTab().preset || "the default preset";
+}
+function sizeLabel() { return aspect() || "preset size"; }
 setInterval(() => { const t = pickTarget(); if (t && needsRead(t)) appOpts(t); }, 15000);   // so the settings popover already knows the preset's steps
 function normLink(raw) {                               // "1.2.3.4:7860" -> {url: "http://1.2.3.4:7860/", name}
   raw = raw.trim(); if (!raw) return null;
@@ -1177,10 +1262,10 @@ function drawAuto() {                                  // the header pill: is au
   const b = $("cSettings"), on = store.get("c.auto", true), t = pickTarget();
   const sent = Date.now() < autoFlash;
   b.className = "pill autoPill" + (on ? (t ? " on" : " warn") : "") + (b.classList.contains("flash") ? " flash" : "");
-  const text = sent ? "✓ sent" : !on ? "Manual" : t ? "Auto · " + t.name : "Auto · no instance";
+  const text = sent ? "✓ sent" : !on ? "Manual" : t ? `Auto · ${t.name} · ${curTab().name}` : "Auto · no instance";
   b.innerHTML = `<span>⤒</span><span class="dot"></span><span class="at">${esc(text)}</span><span class="caret"></span>`;
   b.title = !on ? "Auto-send is off: queue prompts with ⤒ Queue. Click for settings."
-    : t ? `Auto-send is on: every new prompt goes to the top of ${t.name}'s queue. Click for settings.`
+    : t ? `Auto-send is on: every new prompt goes to the top of ${t.name}'s queue, on ${curTab().name}. Click for settings.`
     : "Auto-send is on, but there is no running instance or app link to send to. Click to add a link.";
 }
 function flashAuto() {
@@ -1195,12 +1280,13 @@ function queueMsg(cid, m, auto) {
   const t = pickTarget();
   if (!t) { ctoast(`${auto ? "Auto-send" : "Queue"}: no running instance or app link: start one, or add a link from the ⤒ pill at the top.`); return; }
   m.queueState = "sending"; drawConvIf(cid);
+  const job = Object.assign({chat: cid, msg: m.id, tab: curTab().key, preset: curPreset() || null,
+    steps: store.get(tabKey("c.steps"), "") || null, aspect: aspect() || null}, t.link ? {link: t.link} : {id: t.id});
   C.sendChain = C.sendChain.then(async () => {           // one at a time, each landing on top of the last
     try {
-      const res = await api("/api/chat/queue", Object.assign({chat: cid, msg: m.id,
-        steps: store.get("c.steps", "") || null, aspect: aspect()}, t.link ? {link: t.link} : {id: t.id}));
+      const res = await api("/api/chat/queue", job);
       (m.queued = m.queued || []).push(res.sent);
-      ctoast(`${auto ? "Auto-sent" : "Queued"} v${m.v} at the top on ${t.name} · ${aspect()}`);
+      ctoast(`${auto ? "Auto-sent" : "Queued"} v${m.v} at the top on ${t.name} · ${res.sent.tab_name} · ${res.sent.preset} · ${res.sent.aspect || sizeLabel()}`);
       if (auto) flashAuto();
     } catch (e) { ctoast("Queue: " + e.message); }
     m.queueState = ""; drawConvIf(cid);
@@ -1220,14 +1306,17 @@ $("cAspectPill").onclick = async e => {
   const anchor = $("cAspectPill"), t = pickTarget();
   const m = document.createElement("div"); m.className = "menu"; m.style.minWidth = "180px";
   const draw = () => {
-    const o = t && C.appOpts[t.key], have = o && o.aspects && o.aspects.length ? o.aspects : null;
-    const rows = have ? have.map(a => [a.split(" ", 1)[0], a.slice(a.indexOf(" ") + 1).replace(/^\(|\)$/g, "")]) : ASPECTS.map(a => [a, ""]);
-    m.innerHTML = rows.map(([r, label]) => `<button data-ar="${esc(r)}"><span class="tick">${r === aspect() ? "✓" : ""}</span>${ratioIcon(r)}
+    const o = opts(t), have = o && o.sizes && o.sizes.length ? o.sizes : null;
+    const rows = have ? have.map(z => [z.key, z.label]) : ASPECTS.map(a => [a, ""]);
+    const v2 = curTab().key === TABS[0].key;
+    const keep = v2 ? "" : `<button data-ar=""><span class="tick">${aspect() ? "" : "✓"}</span>${ratioIcon(o && o.preset_size_key || "")}
+      <span><b>Preset's size</b><small>${esc(o && o.preset_aspect || "whatever the preset or tab uses")}</small></span></button><hr>`;
+    m.innerHTML = keep + rows.map(([r, label]) => `<button data-ar="${esc(r)}"><span class="tick">${r === aspect() ? "✓" : ""}</span>${ratioIcon(r)}
       <span><b>${esc(r)}</b>${label && label !== r ? `<small>${esc(label)}</small>` : ""}</span></button>`).join("") +
-      `<hr><div class="faint" style="padding:6px 10px">${t ? (o ? (o.error ? esc(o.error) : "From " + esc(t.name)) : "Reading " + esc(t.name) + "…") : "No instance or link yet"}</div>`;
+      `<hr><div class="faint" style="padding:6px 10px">${esc(curTab().name)} · ${t ? (o ? (o.error ? esc(o.error) : "from " + esc(t.name)) : "reading " + esc(t.name) + "…") : "no instance or link yet"}</div>`;
   };
   draw();
-  m.onclick = ev => { const r = ev.target.closest("[data-ar]")?.dataset.ar; if (!r) return; store.set("c.ar", r); closeFloating(); drawComposer(); };
+  m.onclick = ev => { const b = ev.target.closest("[data-ar]"); if (!b) return; store.set(tabKey("c.ar"), b.dataset.ar); closeFloating(); drawComposer(); };
   placeNear(m, anchor, false);
   if (t && needsRead(t)) { await appOpts(t); if (m.isConnected) { draw(); placeNear(m, anchor, false); } }
 };
@@ -1239,11 +1328,21 @@ $("cSettings").onclick = async e => {
   let cur = null;
   const draw = () => {
     const rows = targets(); cur = pickTarget();
-    const o = cur && C.appOpts[cur.key], steps = store.get("c.steps", "");
-    const preset = o && o.preset_steps != null ? o.preset_steps : store.get("c.presetSteps", NR2_STEPS);   // last one read, while no app is up
+    const o = opts(cur), steps = store.get(tabKey("c.steps"), "");
+    const preset = presetSteps(o);                     // last one read, while no app is up
     const groups = [...new Set(rows.map(r => r.group))];
+    const tab = curTab(), pick = curPreset(), names = (o && o.presets) || [];
+    const autoName = (o && o.preset) || tab.preset || null;      // what "" runs: Natural Raw 2 on Krea 2 V2, else the app's default
+    const presetOpts = `<option value=""${pick === "" ? " selected" : ""}>${autoName ? "Default · " + esc(autoName) : o ? "Default · none" : "Default"}</option>` +
+      names.map(n => `<option value="${esc(n)}"${n === pick ? " selected" : ""}>${esc(n)}</option>`).join("") +
+      (pick && pick !== NO_PRESET && !names.includes(pick) ? `<option value="${esc(pick)}" selected>${esc(pick)}${o ? " · not on offer" : ""}</option>` : "") +
+      `<option value="${NO_PRESET}"${pick === NO_PRESET ? " selected" : ""}>No preset · the tab's defaults</option>`;
     p.innerHTML = `<h3>Send to the app</h3>
-      <div class="muted">Krea 2 V2 · Natural Raw 2 · batch 1 · each job goes to the top of the queue. Aspect is the ▭ pill under the message box.</div>
+      <div class="muted">${esc(tab.name)} · ${esc(presetLabel(o))} · batch 1 · each job goes to the top of the queue. Size is the ▭ pill under the message box.</div>
+      <div class="field"><span class="label">Tab</span><select class="select" id="cSetTab">${TABS.map(x =>
+        `<option value="${x.key}"${x.key === tab.key ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
+      <div class="field"><span class="label">Preset</span><select class="select" id="cSetPreset">${presetOpts}</select>
+        ${o && o.preset && !o.has_preset ? `<span class="faint">This instance doesn't offer ${esc(o.preset)}: queueing will fail.</span>` : ""}</div>
       <div class="field"><span class="label">Instance</span><select class="select" id="cSetInst" ${rows.length ? "" : "disabled"}>${rows.length ? groups.map(g =>
         `<optgroup label="${esc(g)}">${rows.filter(r => r.group === g).map(r =>
           `<option value="${esc(r.key)}"${cur && r.key === cur.key ? " selected" : ""}>${esc(r.name)}${r.note ? " · " + esc(r.note) : ""}</option>`).join("")}</optgroup>`).join("")
@@ -1263,19 +1362,20 @@ $("cSettings").onclick = async e => {
     const l = normLink($("cLinkIn").value);
     if (!l) { ctoast("That isn't an app link: try host:7860 or https://…"); return; }
     store.set("c.links", links().filter(x => x.url !== l.url).concat(l));
-    store.set("c.inst", "link:" + l.url); delete C.appOpts["link:" + l.url];
+    store.set("c.inst", "link:" + l.url); Object.keys(C.appOpts).filter(k => k.startsWith("link:" + l.url + "|")).forEach(k => delete C.appOpts[k]);
     ctoast(`Added ${l.name}: prompts now go there`); load();
   };
   p.addEventListener("change", ev => {
     const id = ev.target.id;
     if (id === "cSetInst") { store.set("c.inst", ev.target.value); load(); }
+    if (id === "cSetTab") { store.set("c.tab", ev.target.value); load(); drawComposer(); drawConvIf(C.cur); }
+    if (id === "cSetPreset") { store.set("c.preset." + curTab().key, ev.target.value); load(); drawConvIf(C.cur); }
     if (id === "cSetAuto") { store.set("c.auto", ev.target.checked); drawAuto(); }
   });
   p.addEventListener("input", ev => {                  // the preset's own number, or a cleared box, keeps following the preset
     if (ev.target.id !== "cSetSteps") return;
-    const v = ev.target.value.trim(), o = cur && C.appOpts[cur.key];
-    const preset = o && o.preset_steps != null ? o.preset_steps : store.get("c.presetSteps", NR2_STEPS);
-    store.set("c.steps", preset != null && Number(v) === preset ? "" : v);
+    const v = ev.target.value.trim(), preset = presetSteps(opts(cur));
+    store.set(tabKey("c.steps"), preset != null && Number(v) === preset ? "" : v);
   });
   p.addEventListener("focusout", ev => { if (ev.target.id === "cSetSteps" && !ev.target.value.trim()) draw(); });
   p.addEventListener("keydown", ev => { if (ev.target.id === "cLinkIn" && ev.key === "Enter") { ev.preventDefault(); addLink(); } });
@@ -1311,7 +1411,7 @@ function openLibrary() {
     b.querySelector("#cLibGrid").innerHTML = items.length ? items.map(i => {
       const on = C.attached.some(x => same(x, i)), k = esc(i.src + ":" + i.id);
       return `<div class="lcard${on ? " picked" : ""}">
-        <div class="tile" data-view="${k}" title="View full size"><img src="${imgUrl(i.src, i.id)}" alt="" loading="lazy" onerror="this.remove()"></div>
+        <div class="tile" data-view="${k}" title="View full size"><img src="${thumbUrl(i.src, i.id)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div>
         <div class="lbody"><span class="lh">@${esc(i.handle)}</span><span class="ln" title="${esc(i.name)}">${esc(i.name)}</span>
           <span><span class="pill">${SRC[i.src]}</span></span>
           <div class="lacts"><button class="btn ghost sm" data-pick="${k}">${on ? "✓ Attached" : "＋ Attach"}</button>

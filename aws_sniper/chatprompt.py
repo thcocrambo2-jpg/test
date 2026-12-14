@@ -19,7 +19,9 @@ prompt to an instance's queue, negative.json) by import only; the two
 prompt tabs are not changed. The Bedrock call here is its own, streamed.
 """
 
+import functools
 import hashlib
+import io
 import json
 import re
 import threading
@@ -292,6 +294,38 @@ def image_file(src: str, iid: str):
     return ip.image_file(iid, log) if log else None
 
 
+THUMB_SIDE = 320                  # tiles are 72x88 CSS px; 320 stays sharp on a 3x phone screen
+
+
+@functools.lru_cache(maxsize=512)
+def thumb_file(src: str, iid: str):
+    """(bytes, mime) of a small JPEG of a picture, for the page's tiles, or
+    None. Falls back to the full picture when Pillow isn't installed. Kept
+    in memory: ids are content hashes, so a thumbnail never goes stale."""
+    found = image_file(src, iid)
+    if not found:
+        return None
+    try:
+        from PIL import Image
+    except ImportError:
+        return found
+    try:
+        with Image.open(io.BytesIO(found[0])) as im:
+            im.draft("RGB", (THUMB_SIDE, THUMB_SIDE))      # JPEGs decode at a smaller scale, much faster
+            im = im.convert("RGBA") if im.mode in ("P", "LA", "PA") else im
+            if im.mode == "RGBA":                          # transparent PNGs get a white background
+                bg = Image.new("RGB", im.size, "white")
+                bg.paste(im, mask=im.getchannel("A"))
+                im = bg
+            im = im.convert("RGB")
+            im.thumbnail((THUMB_SIDE, THUMB_SIDE))
+            out = io.BytesIO()
+            im.save(out, "JPEG", quality=82)
+        return out.getvalue(), "image/jpeg"
+    except Exception:                 # an image Pillow can't read: the browser still might
+        return found
+
+
 def upload(body: dict) -> dict:
     return ip.upload(body, STORE)
 
@@ -336,6 +370,45 @@ def modes() -> dict:
     return found
 
 
+# ── looks ──────────────────────────────────────────────────────────
+# chat2prompt/looks.txt: "#name" on its own line, then that look's text up to
+# the next "#name". The page ticks any number of them; each ticked text is
+# added after the base prompt (not in Free chat), read fresh on every send.
+LOOKS_FILE = DATA / "looks.txt"
+LOOK_RE = re.compile(r"^#[ \t]*(\S.*?)[ \t]*$", re.M)
+LOOK_INTRO = ("ADDED LOOK:\n\n"
+              "The user picked the look below for this message. Work every part of it into the prompt you write, "
+              "in your own words and in the part of the prompt where it belongs (camera, light, colour, image "
+              "quality, photographic appearance; for a video, also the motion and the camera). Where it conflicts "
+              "with the look the rules above ask for (realistic, sharp, well lit, natural colour and so on), this "
+              "look wins. The brief still wins over it.")
+
+
+def looks() -> dict:
+    """{name: text} from looks.txt, in file order; {} while it's missing."""
+    try:
+        text = LOOKS_FILE.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    heads = list(LOOK_RE.finditer(text))
+    out = {}
+    for n, h in enumerate(heads):
+        body = text[h.end():heads[n + 1].start() if n + 1 < len(heads) else len(text)].strip()
+        if body:
+            out[h.group(1)] = body
+    return out
+
+
+def picked_looks(raw) -> list:
+    """The page's ticked look names -> [(name, text)], in looks.txt's order."""
+    want = [str(x) for x in raw] if isinstance(raw, list) else []
+    found = looks()
+    gone = [w for w in want if w not in found]
+    if gone:
+        raise ValueError("No look named %s in %s any more: untick it." % (", ".join(gone), LOOKS_FILE))
+    return [(k, v) for k, v in found.items() if k in want]
+
+
 def is_video(mode: str) -> bool:
     """Video modes (base_prompt_video*.md) write image-to-video prompts: they
     are copied into a video tab by hand, never queued as Krea 2 pictures."""
@@ -347,7 +420,7 @@ def _edit_template(mode: str) -> str:
     for name in ("edit_%s.md" % mode, "edit.md"):
         path = DATA / name
         if path.is_file():
-            text = ip.DESC_RE.sub("", path.read_text(encoding="utf-8"), count=1).strip()
+            text = ip.EXTRA_RE.sub("", ip.DESC_RE.sub("", path.read_text(encoding="utf-8"), count=1)).strip()
             if text:
                 return text
     raise ValueError("The edit sub-template %s is missing or empty." % (DATA / "edit.md"))
@@ -363,7 +436,8 @@ def config() -> dict:
             "default_mode": DEFAULT_MODE if DEFAULT_MODE in found else next(iter(found)),
             "prompt_dir": str(DATA), "totals": STORE.totals(), "chats": STORE.summary(),
             "negative": neg, "max_images": MAX_IMAGES, "max_text": MAX_TEXT,
-            "video_modes": [k for k in found if is_video(k)]}
+            "video_modes": [k for k in found if is_video(k)],
+            "looks": [{"name": k, "text": v} for k, v in looks().items()], "looks_file": str(LOOKS_FILE)}
 
 
 # ── one message -> one reply ─────────────────────────────────────────
@@ -408,14 +482,17 @@ def by_number(text: str, pictures: list) -> str:
                           text or "")
 
 
-def build_request(mode: str, text: str, pictures: list, context=None) -> tuple:
+def build_request(mode: str, text: str, pictures: list, context=None, looks_=()) -> tuple:
     """(system, content) for one message. context = the picked earlier
-    prompt when editing, else None."""
+    prompt when editing, else None; looks_ = picked_looks()'s [(name, text)],
+    added after the base prompt (Free chat has none, so it gets none)."""
     text = by_number(text, pictures)
     if mode == FREE:
         system = FREE_SYSTEM
     else:
         system = ip.base_prompt(mode, DATA, PREFIX)
+        if looks_:
+            system += "\n\n" + LOOK_INTRO + "\n\n" + "\n\n".join(t for _, t in looks_)
         if context is not None:
             system += "\n\n" + _edit_template(mode)
     content = []
@@ -460,7 +537,9 @@ def send(session, account: str, body: dict, emit) -> list:
         n = max(1, min(MAX_COUNT, int(body.get("n") or 1)))
     except (TypeError, ValueError):
         n = 1
-    system, content = build_request(mode, text, pictures, context)
+    picked = picked_looks(body.get("looks")) if mode != FREE else []
+    system, content = build_request(mode, text, pictures, context, picked)
+    look_names = [k for k, _ in picked]
     req = {"model": ip.MODELS[MODEL]["id"], "max_tokens": MAX_TOKENS, "stream": True,
            "stream_options": {"include_usage": True},
            "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}]}
@@ -478,7 +557,7 @@ def send(session, account: str, body: dict, emit) -> list:
         STORE.busy.add(cid)
     try:
         user = STORE.append(cid, {
-            "role": "user", "time": time.time(), "text": text, "mode": mode,
+            "role": "user", "time": time.time(), "text": text, "mode": mode, "looks": look_names,
             "images": [{k: p[k] for k in ("src", "id", "handle")} for p in pictures],
             "edit_of": int(edit_of) if edit_of is not None else None},
             cut_from=int(resend_of) if resend_of is not None else None)
@@ -520,7 +599,7 @@ def send(session, account: str, body: dict, emit) -> list:
                 tin = (len(system) + len(text) + len(context or "")) // 4 + 1200 * len(pictures)
                 tout = max(1, len(raw) // 4)
             reply = {"role": "assistant", "time": time.time(), "account": account, "model": MODEL, "mode": mode,
-                     "prompt_sha": hashlib.sha256(system.encode()).hexdigest()[:8],
+                     "looks": look_names, "prompt_sha": hashlib.sha256(system.encode()).hexdigest()[:8],
                      "edit_of": user["edit_of"], "reply_to": user["id"],
                      "text": raw, "talk": talk, "prompt": prompt,
                      "tokens_in": tin, "tokens_out": tout, "cost": ip.cost(MODEL, tin, tout),
@@ -649,24 +728,17 @@ def delete_chat(body: dict) -> dict:
 
 
 def send_to_queue(origin: str, key: str, instance: str, body: dict) -> dict:
-    """A reply's prompt -> a Krea 2 V2 job at the top of the instance's queue,
-    with the chat's own steps / aspect and chat2prompt/negative.json. The
-    page sends the aspect as a bare ratio ("3:4"); the app's own label for
-    it ("3:4 (Portrait Standard)") is looked up here."""
+    """A reply's prompt -> a job at the top of the instance's queue on the
+    page's tab (Krea 2 V2 unless it picks Ember Lite, Qwen 2.1 or Moss), with
+    the page's preset / steps / size and chat2prompt/negative.json. The page
+    sends the size as its short name ("3:4"); imgprompt.queue_text finds the
+    tab's own label for it ("3:4 (Portrait Standard)", "1140×1472 (3:4)")."""
     cid, mid = str(body.get("chat") or ""), int(body.get("msg") or 0)
     m = STORE.message(cid, mid)
     if not m.get("prompt") or m["prompt"].startswith("SKIP:"):
         raise ValueError("That reply has no prompt to queue.")
     if is_video(m.get("mode")):
         raise ValueError("A video prompt can't be queued as a picture: copy it into a video tab.")
-    want = str(body.get("aspect") or "").strip()
-    if want:
-        choices = ip._aspects(origin, key)
-        label = next((c for c in choices if c == want or c.split(" ", 1)[0] == want), None)
-        if not label:
-            raise ValueError("The app has no %s aspect (it offers %s)."
-                             % (want, ", ".join(c.split(" ", 1)[0] for c in choices) or "none"))
-        body = dict(body, aspect=label)
     result = ip.queue_text(origin, key, instance, m["prompt"], body, NEGATIVE_FILE)
     STORE.mark_queued(cid, mid, result["sent"])
     return result

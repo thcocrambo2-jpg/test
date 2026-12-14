@@ -1385,10 +1385,10 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_args) -> None:    # the page polls
         pass
 
-    def send(self, code: int, body: bytes, ctype: str) -> None:
+    def send(self, code: int, body: bytes, ctype: str, cache: str = "no-store") -> None:
         self.send_response(code)
         self.send_header("content-type", ctype)
-        self.send_header("cache-control", "no-store")
+        self.send_header("cache-control", cache)
         self.send_header("x-content-type-options", "nosniff")
         self.send_header("content-length", str(len(body)))
         self.end_headers()
@@ -1507,16 +1507,26 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/chat/app":
                 try:
                     where = {k: query.get(k, [""])[0] for k in ("id", "link")}
-                    return self.json(imgprompt.app_options(*_chat_target(where)[:2]))
+                    return self.json(imgprompt.app_options(*_chat_target(where)[:2],
+                                                           tab=query.get("tab", [""])[0],
+                                                           preset=query.get("preset", [""])[0]))
                 except (ValueError, RuntimeError) as exc:
                     return self.error(str(exc), 502 if isinstance(exc, RuntimeError) else 400)
             if url.path == "/api/chat/library":
                 return self.json({"images": chatprompt.library()})
             if url.path == "/api/chat/image":
-                found = chatprompt.image_file(query.get("src", [""])[0], query.get("id", [""])[0])
+                src, iid = query.get("src", [""])[0], query.get("id", [""])[0]
+                if query.get("thumb", [""])[0]:
+                    found = chatprompt.thumb_file(src, iid)
+                else:
+                    found = chatprompt.image_file(src, iid)
                 if not found:
                     return self.error("No such picture.", 404)
-                return self.send(200, found[0], found[1])
+                # Ids are content hashes, so a URL never changes picture: let the
+                # browser keep it. Without this every redraw fetched every picture
+                # again, and on a phone over the shared link that ran the tab out
+                # of memory, which the browser answers by reloading the page.
+                return self.send(200, found[0], found[1], "private, max-age=31536000, immutable")
             if url.path == "/api/logs":
                 try:
                     return self.json({"logs": _docker_logs(query.get("id", [""])[0])})

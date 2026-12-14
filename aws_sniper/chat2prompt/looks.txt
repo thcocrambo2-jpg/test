@@ -1,0 +1,12 @@
+#low quality
+Low-quality amateur smartphone photograph, low resolution, heavy JPEG compression, visible pixelation, compression artifacts, soft focus, inconsistent sharpness, digital noise, sensor grain, slight motion blur, imperfect autofocus, poor exposure, inaccurate white balance, washed-out colors, harsh direct phone flash, uneven lighting, blown-out highlights, dark shadows, mixed indoor lighting, crooked camera angle, awkward framing, imperfect cropping, off-center composition, cluttered background, partially obstructed view, screenshot-like appearance, repeated messaging-app compression, color banding, uneven sharpening, reduced fine-detail retention. Authentic unpolished candid snapshot, no professional photography, no studio lighting.
+
+
+
+
+#3gp
+Extremely low-quality early-2000s mobile phone camera recording aesthetic, resembling a 3GP video captured on an old feature phone. Very low resolution (176×144 or 320×240), extremely low bitrate, heavy compression artifacts, visible macroblocking, pixelation, muddy textures, smeared fine details, low frame rate, choppy motion, slight motion blur, poor autofocus, fixed-focus camera optics, limited dynamic range, noisy shadows, harsh uneven exposure, washed-out colors, inaccurate white balance, slight greenish-yellow indoor color cast, amateur handheld recording, imperfect framing, noticeable digital noise, primitive mobile camera sensor quality. Authentic early-2000s phone footage, completely unpolished, no modern smartphone clarity, no cinematic processing, no professional lighting.
+
+
+#cinematic
+High-quality cinematic photography, professional cinema-camera capture, high resolution, exceptional detail retention, wide dynamic range, rich tonal depth, natural film grain, subtle organic texture, precise focus, beautifully controlled depth of field, smooth background bokeh, dramatic composition, intentional framing, carefully chosen camera angle, balanced exposure, sophisticated color grading, rich yet natural colors, cinematic contrast, deep shadows with preserved details, soft highlight roll-off, atmospheric lighting, directional light, natural light falloff, volumetric lighting where appropriate, realistic reflections, subtle lens characteristics, film-like color science, immersive visual storytelling, polished professional cinematography, photorealistic, no artificial HDR, no excessive sharpening, no plastic-looking textures.

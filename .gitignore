@@ -11,6 +11,8 @@ dist/
 # Local environments
 .venv/
 venv/
+# Linux build env for build.sh / make compile (Python 3.12 + Nuitka)
+.venv-build/
 
 # What docker compose reads: a customer's licence key and node tag.
 # .env.example is the committed template. (license-validator/.env is a
@@ -61,4 +63,6 @@ aws_sniper/chat2prompt/images/
 aws_sniper/*.part
 aws_sniper/known_hosts
 aws_sniper/keys/
+aws_sniper/.out/
+aws_sniper/out/
 aws_sniper.zip

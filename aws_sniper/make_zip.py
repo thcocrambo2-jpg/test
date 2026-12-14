@@ -18,7 +18,8 @@ OUT = HERE.parent / "aws_sniper.zip"
 
 FILES = ["server.py", "sniper.py", "imgprompt.py", "txtprompt.py", "chatprompt.py", "index.html", "chat.html", "tokens.css", "userdata.sh",
          "requirements.txt", ".env.example", "README.md", "start.bat",
-         "img2prompt/negative.json", "txt2prompt/negative.json", "chat2prompt/negative.json"] + sorted(
+         "img2prompt/negative.json", "txt2prompt/negative.json", "chat2prompt/negative.json",
+         "chat2prompt/looks.txt"] + sorted(
             "img2prompt/" + p.name for p in (HERE / "img2prompt").glob("base_prompt_gpt_*.md")) + sorted(
             "txt2prompt/" + p.name for p in (HERE / "txt2prompt").glob("base_prompt_*.md")) + sorted(
             "chat2prompt/" + p.name for p in (HERE / "chat2prompt").glob("*.md"))
