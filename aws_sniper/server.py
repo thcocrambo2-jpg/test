@@ -703,6 +703,7 @@ class Snipe:
         args = types.SimpleNamespace(
             key_name=r["key"], sg=r["sg"], region=r["region"], types=r["types"],
             type=",".join(r["types"]), zones=r["zones"], spot=r["market"] == "spot",
+            markets=[True, False] if r["market"] == "both" else None,
             ami="", disk=r["disk"], throughput=r["throughput"], iam_profile="",
             name="ember-gpu", interval=2, minutes=0, dry_run=r["dry_run"],
             no_sound=not SOUND, account=r["account"])
@@ -737,8 +738,8 @@ def _start_snipe(body: dict) -> None:
     if region not in REGIONS:
         raise ValueError("Unknown region.")
     market = body.get("market")
-    if market not in QUOTAS:
-        raise ValueError("Market must be spot or on-demand.")
+    if market not in QUOTAS and market != "both":
+        raise ValueError("Market must be spot, on-demand or both.")
     chosen = [t for t in body.get("types") or [] if t in TYPES]
     if not chosen:
         raise ValueError("Pick at least one instance type.")
@@ -883,7 +884,8 @@ def _custom_link(link: str):
     parts = urlparse(link)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError("Not an app link: %s" % link)
-    return _link_parts(link)
+    key = (parse_qs(parts.fragment).get("k") or [""])[0]
+    return "%s://%s" % (parts.scheme, parts.netloc), key   # host:7860#k=KEY has no / before the #
 
 
 def _chat_target(where: dict):
@@ -1309,26 +1311,55 @@ def _follow_links(rows: list) -> None:
         _save_downloads()
 
 
+LINK_PREFIX = "link-"          # downloads from a typed link, not a sniper instance
+
+
+def _link_download_id(origin: str) -> str:
+    """https://abc-7860.proxy.runpod.net -> link-abc-7860-proxy-runpod-net:
+    one id per app, so the same link can't be downloaded from twice at once."""
+    return LINK_PREFIX + re.sub(r"[^A-Za-z0-9]+", "-", origin.split("://", 1)[1]).strip("-").lower()
+
+
+def _download_link(d) -> str:
+    """The link a typed-link download was started from (with its key), so
+    the page can start it again; "" for an instance's download."""
+    if not d.pod_id.startswith(LINK_PREFIX):
+        return ""
+    return d.app_url + ("/#k=" + d.access_key if d.access_key else "")
+
+
 def _start_download(body: dict) -> None:
-    iid = str(body.get("instance_id") or "")
-    row = next((r for r in INSTANCES.rows if r["id"] == iid), None)
-    if not row:
-        raise ValueError("Unknown instance.")
-    if not row.get("url"):
-        raise ValueError("No app link for this instance yet: wait until the page shows "
-                         "'Open app'.")
+    """From a sniper instance (instance_id) or any app link (link): a
+    RunPod proxy link, a trycloudflare link, host:7860, with #k=KEY if the
+    app asks for one."""
+    link = str(body.get("link") or "").strip()
+    if link:
+        if "://" not in link and re.search(r"\.(proxy\.runpod\.net|trycloudflare\.com)(/|$)", link):
+            link = "https://" + link        # these are https only
+        origin, key = _custom_link(link)
+        iid, account = _link_download_id(origin), "link"
+        label = origin.split("://", 1)[1]
+    else:
+        iid = str(body.get("instance_id") or "")
+        row = next((r for r in INSTANCES.rows if r["id"] == iid), None)
+        if not row:
+            raise ValueError("Unknown instance.")
+        if not row.get("url"):
+            raise ValueError("No app link for this instance yet: wait until the page shows "
+                             "'Open app'.")
+        origin, key = _link_parts(row["url"])
+        account = "aws"
+        label = (row["name"] or iid) + " · " + row["account"] + " · " + row["region"]
     folder = _clean_folder(body.get("folder"))
     with _lock:
         old = _downloads.get(iid)
         if old and old.status not in ("stopped", "error"):
-            raise ValueError("Already downloading from this instance. Stop it first.")
-    origin, key = _link_parts(row["url"])
+            raise ValueError("Already downloading from this %s. Stop it first." % ("link" if link else "instance"))
     # Off unless asked for: with a hold, each new file waits HOLD seconds so
     # one deleted in the Gallery meanwhile is never saved.
     hold = downloader.HOLD if body.get("hold") else 0
-    d = downloader.Download(iid, (row["name"] or iid) + " · " + row["account"] + " · " + row["region"],
-                            str(folder),
-                            app_url=origin, access_key=key, account="aws", hold=hold)
+    d = downloader.Download(iid, label, str(folder),
+                            app_url=origin, access_key=key, account=account, hold=hold)
     try:
         d.start()
     except OSError as exc:
@@ -1471,7 +1502,7 @@ class Handler(BaseHTTPRequestHandler):
                     run = _snipes.get(account)
                     others = [v.view() for a, v in _snipes.items()
                               if a != account and v.state == "sniping"]
-                    downloads = [d.view() for d in _downloads.values()]
+                    downloads = [dict(d.view(), link=_download_link(d)) for d in _downloads.values()]
                     ops = {k: dict(v) for k, v in _ops.items()}
                 rows = INSTANCES.rows
                 return self.json({"snipe": run.view() if run else None, "other_snipes": others,

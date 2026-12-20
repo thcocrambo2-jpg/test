@@ -10,6 +10,7 @@ prints how to reach it, and sounds the alarm.
 
     python aws_sniper/sniper.py --key-name ember-key --sg sg-0123...
     python aws_sniper/sniper.py ... --spot          # spot instead of on-demand
+    python aws_sniper/sniper.py ... --both          # spot and on-demand, first launch wins
     python aws_sniper/sniper.py ... --type g7e.2xlarge,g6e.2xlarge   # fallback
     python aws_sniper/sniper.py ... --dry-run       # check permissions only
 
@@ -73,6 +74,9 @@ PENDING_ERRORS = {"PendingVerification"}
 BLOCKED_ERRORS = {"Blocked"}
 # The vCPU quota is full: after a launch, that just means another round won.
 QUOTA_ERRORS = {"VcpuLimitExceeded", "InstanceLimitExceeded", "MaxSpotInstanceCountExceeded"}
+# AWS sometimes answers a quota error while nothing holds the quota; this many
+# in a row (no launch between) are retried before the error counts as real.
+MAX_QUOTA_BLIPS = 10
 # Rounds that may run at once (each one is a few seconds of tries).
 MAX_ROUNDS_IN_FLIGHT = 4
 # Anything else (quota, permissions, bad parameters) is fatal: retrying
@@ -240,7 +244,12 @@ class Sniper:
         self.say = log or say
         self.stop = stop or threading.Event()
         self.instance_id = None
-        self.wins = []                  # (instance id, type, zone), in launch order
+        self.wins = []                  # (instance id, type, zone, spot), in launch order
+        # Markets to try, as spot flags: [True], [False], or [True, False] for
+        # both (every type/zone tried as spot, then as on-demand). A market
+        # whose quota turns out to be full is dropped while the other goes on.
+        self.markets = list(getattr(args, "markets", None) or [bool(args.spot)])
+        self._blips = {}                # spot flag -> quota errors in a row with nothing holding it
         self.lock = threading.Lock()
 
     # ── setup ───────────────────────────────────────────────────────
@@ -284,6 +293,49 @@ class Sniper:
             return seen[1]
         return None
 
+    def quota_blip(self, spot: bool) -> bool:
+        """True when a quota error looks like AWS's own blip: AWS sometimes
+        answers MaxSpotInstanceCountExceeded in the middle of capacity errors
+        while nothing in this region holds the quota (no instance pending,
+        running or stopping, no open or active spot request). Up to
+        MAX_QUOTA_BLIPS of those in a row are retried; past that, or when
+        something does hold the quota, the error is real."""
+        try:
+            resp = self.ec2.describe_instances(Filters=[
+                {"Name": "instance-state-name", "Values": ["pending", "running", "stopping"]}])
+            if any(r["Instances"] for r in resp["Reservations"]):
+                return False
+            reqs = self.ec2.describe_spot_instance_requests(Filters=[
+                {"Name": "state", "Values": ["open", "active"]}])["SpotInstanceRequests"]
+            if reqs:
+                return False
+        except ClientError:
+            return False
+        with self.lock:
+            self._blips[spot] = self._blips.get(spot, 0) + 1
+            return self._blips[spot] <= MAX_QUOTA_BLIPS
+
+    def drop_extra(self, instance_id: str, itype: str, zone: str, spot: bool) -> bool:
+        """Terminate an instance a try already on its way launched after the
+        winner (likelier with both markets: their quotas are separate). A spot
+        one's persistent request is cancelled first, or AWS launches a
+        replacement. True when it is gone."""
+        kind = "spot" if spot else "on-demand"
+        self.say(f"!!! EXTRA INSTANCE {instance_id} ({itype}, {kind}) in {zone} also launched; terminating it.")
+        try:
+            if spot:
+                inst = self.ec2.describe_instances(InstanceIds=[instance_id])["Reservations"][0]["Instances"][0]
+                sir = inst.get("SpotInstanceRequestId")
+                if sir:
+                    self.ec2.cancel_spot_instance_requests(SpotInstanceRequestIds=[sir])
+            self.ec2.terminate_instances(InstanceIds=[instance_id])
+        except ClientError as err:
+            self.say(f"!!! Couldn't terminate {instance_id}: {code_of(err)}: {message_of(err)}. "
+                     "TERMINATE IT: it is billing too.")
+            return False
+        self.say(f"Terminated the extra {instance_id}.")
+        return True
+
     def resolve_ami(self) -> tuple:
         ami = self.a.ami
         if not ami:
@@ -323,7 +375,7 @@ class Sniper:
     # ── one launch attempt ──────────────────────────────────────────
 
     def launch_params(self, itype: str, ami: str, root_device: str, subnet: str,
-                      user_data: str) -> dict:
+                      user_data: str, spot: bool) -> dict:
         p = {
             "ImageId": ami,
             "InstanceType": itype,
@@ -358,7 +410,7 @@ class Sniper:
                 ]} for rt in ("instance", "volume")
             ],
         }
-        if self.a.spot:
+        if spot:
             p["InstanceMarketOptions"] = {
                 "MarketType": "spot",
                 "SpotOptions": {
@@ -412,7 +464,10 @@ class Sniper:
                 self.say(f"{t} is not offered in any zone of {a.region}.")
         if not zones_of:
             return 1
-        market = "spot (persistent, stop on interruption)" if a.spot else "on-demand"
+        market = " + ".join("spot (persistent, stop on interruption)" if s else "on-demand"
+                            for s in self.markets)
+        if len(self.markets) > 1:
+            market += ", first launch wins (a second one is terminated)"
         self.say(f"{market}, {a.disk} GB gp3 root @ {a.throughput} MB/s; models and Docker on the local NVMe SSD")
         for t, zs in zones_of.items():
             self.say(f"  {t}: {', '.join(zs)}")
@@ -461,13 +516,11 @@ class Sniper:
 
         if self.wins:
             first = self.wins[0]
-            for extra in self.wins[1:]:
-                self.say(f"!!! EXTRA INSTANCE {extra[0]} ({extra[1]}) in {extra[2]} also launched. "
-                         "TERMINATE IT: it is billing too.")
+            left = [w for w in self.wins[1:] if not self.drop_extra(*w)]
             rc = self.won(*first)
-            if len(self.wins) > 1:
-                self.say("!!! Reminder: terminate the extra instance(s): "
-                         + ", ".join(w[0] for w in self.wins[1:]))
+            if left:
+                self.say("!!! Reminder: terminate the extra instance(s) yourself: "
+                         + ", ".join(w[0] for w in left))
             return rc
         if fatal is not None:
             return fatal
@@ -489,14 +542,19 @@ class Sniper:
             for t, zs in zones_of.items():      # types in preference order
                 zs = zs[:]
                 random.shuffle(zs)
-                order += [(t, z) for z in zs]
+                order += [(t, z, s) for z in zs for s in self.markets]
             several = len(zones_of) > 1
+            both = len(self.markets) > 1
         outcomes = []
-        for itype, zone in order:
+        for itype, zone, spot in order:
             if self.stop.is_set() or self.wins:
                 return ("done", outcomes)       # quietly: the run is ending
-            where = f"{itype} {zone}" if several else zone
-            params = self.launch_params(itype, ami, root_device, subnet_of[zone], user_data)
+            with self.lock:
+                if spot not in self.markets:
+                    continue                    # that market's quota turned out full
+            where = (f"{itype} {zone}" if several else zone) + \
+                    ((" spot" if spot else " on-demand") if both else "")
+            params = self.launch_params(itype, ami, root_device, subnet_of[zone], user_data, spot)
             try:
                 resp = self.run_instances_retrying(params)
                 if resp is None:
@@ -507,6 +565,8 @@ class Sniper:
                     outcomes.append(f"{where}: would succeed")
                     continue
                 if code in CAPACITY_ERRORS:
+                    with self.lock:     # quota errors only count while they come in a row
+                        self._blips[spot] = 0
                     outcomes.append(f"{where}: no capacity")
                     continue
                 if self.wins and code in QUOTA_ERRORS:
@@ -515,6 +575,18 @@ class Sniper:
                     held = self.quota_held_by()
                     if held:        # quota still held by an instance on its way out
                         outcomes.append(f"{where}: quota held by {held} (shutting down)")
+                        continue
+                    if self.quota_blip(spot):   # nothing holds the quota: AWS's mistake
+                        outcomes.append(f"{where}: {code} with nothing holding the quota (retrying)")
+                        continue
+                    with self.lock:
+                        dropped = len(self.markets) > 1 and spot in self.markets
+                        if dropped:
+                            self.markets.remove(spot)
+                    if dropped:             # both markets: go on with the other one
+                        self.say(f"{where}: {code}: {message_of(err)} "
+                                 f"(dropping {'spot' if spot else 'on-demand'}, "
+                                 f"going on with {'spot' if self.markets[0] else 'on-demand'})")
                         continue
                 if code in ZONE_ERRORS:
                     self.say(f"{where}: {message_of(err)} (dropping this zone)")
@@ -543,7 +615,8 @@ class Sniper:
                 return ("fatal", 2)
             inst = resp["Instances"][0]
             with self.lock:
-                self.wins.append((inst["InstanceId"], itype, zone))
+                self._blips = {}
+                self.wins.append((inst["InstanceId"], itype, zone, spot))
             return ("done", outcomes)
         if not self.a.dry_run and not self.wins and not self.stop.is_set():
             self.say(f"round {n}: " + "; ".join(outcomes))
@@ -563,9 +636,10 @@ class Sniper:
                 if self.stop.wait(10):
                     return None
 
-    def won(self, instance_id: str, itype: str, zone: str) -> int:
+    def won(self, instance_id: str, itype: str, zone: str, spot: bool) -> int:
         self.instance_id = instance_id
-        self.say(f"LAUNCHED {instance_id} ({itype}) in {zone}. Waiting for it to run...")
+        self.say(f"LAUNCHED {instance_id} ({itype}, {'spot' if spot else 'on-demand'}) in {zone}. "
+                 "Waiting for it to run...")
         alarm(not self.a.no_sound)
         try:
             self.ec2.get_waiter("instance_running").wait(
@@ -593,6 +667,8 @@ def main() -> int:
                     help="instance type, or several in order of preference, comma-separated "
                          "(default g7e.2xlarge)")
     ap.add_argument("--spot", action="store_true", help="spot instead of on-demand")
+    ap.add_argument("--both", action="store_true",
+                    help="try spot and on-demand together; the first launch wins, a second is terminated")
     ap.add_argument("--ami", default="", help="AMI id (default: latest DLAMI Base OSS Nvidia, Ubuntu 24.04)")
     ap.add_argument("--disk", type=int, default=75,
                     help="root gp3 size in GB, OS only: models and Docker go on the local NVMe SSD "
@@ -614,6 +690,7 @@ def main() -> int:
         ap.error("--throughput must be between 125 and 1000")
     if a.interval < 2:
         ap.error("--interval must be at least 2 seconds")
+    a.markets = [True, False] if a.both else [a.spot]
     a.types = list(dict.fromkeys(t.strip() for t in a.type.split(",") if t.strip()))
     if not a.types:
         ap.error("--type is empty")

@@ -257,8 +257,12 @@
 
   <section class="card">
     <h2>Auto download <span class="muted">saves every new picture and video (with its settings token) from the instance's Gallery to a folder on this PC</span></h2>
+    <div class="dl" id="dlNew" data-dl="new"><header><b>From any link</b>
+      <span class="muted">a RunPod link (https://…-7860.proxy.runpod.net/), a trycloudflare link, or host:7860; add #k=KEY if the app asks for a key</span></header>
+      <div class="pick"><input data-dllink placeholder="https://xxxxxxxx-7860.proxy.runpod.net/"></div>
+      <div class="pick" id="dlNewPick"></div></div>
     <div id="dls"></div>
-    <div class="empty" id="noDls" hidden>Nothing to download from: a running instance shows up here once its app link is known.</div>
+    <div class="empty" id="noDls" hidden>No instance to download from yet: a running instance shows up here once its app link is known. Any other app: use a link above.</div>
   </section>
 
   <details class="card fold" id="histBox">
@@ -470,18 +474,25 @@ async function loadRegion() {
   render();
 }
 
-function quota(m) { return REGION ? REGION.quotas[m] : null; }
+// Both: spot and on-demand at once, so a type must fit both quotas.
+function quota(m) {
+  if (!REGION) return null;
+  if (m !== "both") return REGION.quotas[m];
+  const s = REGION.quotas.spot, o = REGION.quotas["on-demand"];
+  return s == null || o == null ? null : Math.min(s, o);
+}
 
 function render() {
   // Market chips. On-demand is here for later; it's usable once its quota is.
-  $("market").innerHTML = ["spot", "on-demand"].map(m => {
+  $("market").innerHTML = ["spot", "on-demand", "both"].map(m => {
     const q = quota(m);
-    const label = (m === "spot" ? "Spot" : "On-demand") + " · " + (q == null ? "quota ?" : q ? q + " vCPU" : "no quota");
+    const label = m === "both" ? "Both · first launch wins" + (q === 0 ? " · needs both quotas" : "")
+      : (m === "spot" ? "Spot" : "On-demand") + " · " + (q == null ? "quota ?" : q ? q + " vCPU" : "no quota");
     return `<button class="chip${m === market ? " on" : ""}" data-m="${m}"${q === 0 ? " disabled" : ""}>${label}</button>`;
   }).join("");
   if (quota(market) === 0) {
-    const other = market === "spot" ? "on-demand" : "spot";
-    if (quota(other)) { market = other; return render(); }
+    const other = ["spot", "on-demand"].find(m => m !== market && quota(m));
+    if (other) { market = other; return render(); }
   }
   const q = quota(market);
   // Types: ordered, tickable; zone badges with price and score.
@@ -489,8 +500,8 @@ function render() {
     const info = CFG.types[t], zs = (REGION && REGION.zones[t]) || [];
     const tooBig = q != null && info.vcpu > q, none = !zs.length;
     const zb = none ? `<span class="muted">not offered in this region</span>` : zs.map(z =>
-      `<span class="badge ${market === "spot" ? scoreClass(z.score) : ""}">${esc(z.zone.slice(-2))}` +
-      (market === "spot" ? ` · ${money(z.price)} · ${z.score ?? "?"}` : "") + `</span>`).join("");
+      `<span class="badge ${market !== "on-demand" ? scoreClass(z.score) : ""}">${esc(z.zone.slice(-2))}` +
+      (market !== "on-demand" ? ` · ${money(z.price)} · ${z.score ?? "?"}` : "") + `</span>`).join("");
     return `<div class="t${tooBig || none ? " off" : ""}">
       <label class="check"><input type="checkbox" data-t="${t}"${ticked.includes(t) ? " checked" : ""}${tooBig || none ? " disabled" : ""}></label>
       <span class="mv"><button class="ghost small" data-up="${i}" ${i ? "" : "disabled"}>↑</button><button class="ghost small" data-down="${i}" ${i < order.length - 1 ? "" : "disabled"}>↓</button></span>
@@ -766,7 +777,7 @@ function snipeRate() {
   if (!REGION) return null;
   const t = activeTypes()[0]; if (!t) return null;
   let compute = null;
-  if (market === "spot") {
+  if (market === "spot") {       // both: priced as on-demand, the dearer of the two
     const zs = (REGION.zones[t] || []).filter(z => activeZones().includes(z.zone) && z.price != null);
     if (zs.length) compute = Math.max(...zs.map(z => z.price));     // the dearer zone: errs high
   } else compute = REGION.on_demand[t];
@@ -848,6 +859,10 @@ $("credit").onkeydown = e => { if (e.key === "Enter") $("saveCredit").click(); }
 const dlFolder = id => store.get("dlfolder." + id, store.get("dlfolder", ""));
 function fmtBytes(b) { return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : (b / 1e6).toFixed(1) + " MB"; }
 let dlShown = "";
+$("dlNewPick").innerHTML = `<input data-dlfolder value="${esc(dlFolder("link"))}" placeholder="C:\\Users\\you\\Downloads\\aws">
+  <button class="ghost small" data-dlpick>Choose…</button>
+  <label class="check" title="Each new file waits 15 s before it's saved, so one you delete in the Gallery meanwhile is never downloaded"><input type="checkbox" data-dlhold${store.get("dlhold", false) ? " checked" : ""}> Hold new files 15 s</label>
+  <button class="small" data-dlstart="link">Start</button>`;
 function drawDownloads(st) {
   const jobs = Object.fromEntries((st.downloads || []).map(d => [d.pod_id, d]));
   const ids = [...new Set(st.instances.filter(i => i.url).map(i => i.id).concat(Object.keys(jobs)))];
@@ -860,7 +875,8 @@ function drawDownloads(st) {
       const inst = st.instances.find(i => i.id === id), j = jobs[id];
       const name = inst ? `${esc(inst.name || id)} <span class="muted">${esc(inst.account)} · ${esc(inst.region)} · ${esc(inst.type)}</span>` : esc(j.pod_name);
       const active = j && !["stopped", "error"].includes(j.status);
-      const pick = inst && inst.url ? `<div class="pick">
+      const link = !inst && j && j.link;                // a download from a typed link
+      const pick = (inst && inst.url) || link ? `<div class="pick">${link ? `<input type="hidden" data-dllink value="${esc(j.link)}">` : ""}
         <input data-dlfolder value="${esc(j ? j.folder : dlFolder(id))}" placeholder="C:\\Users\\you\\Downloads\\aws">
         <button class="ghost small" data-dlpick>Choose…</button>
         <label class="check" title="Each new file waits 15 s before it's saved, so one you delete in the Gallery meanwhile is never downloaded"><input type="checkbox" data-dlhold${store.get("dlhold", false) ? " checked" : ""}> Hold new files 15 s</label>
@@ -891,14 +907,17 @@ function drawDownloads(st) {
   }
 }
 document.addEventListener("click", async e => {
-  const b = e.target.closest("#dls button"); if (!b) return;
+  const b = e.target.closest("#dls button, #dlNew button"); if (!b) return;
   const box = b.closest("[data-dl]");
   try {
     if (b.dataset.dlstart) {
       const folder = box.querySelector("[data-dlfolder]").value.trim();
       const hold = box.querySelector("[data-dlhold]").checked;
       store.set("dlfolder." + b.dataset.dlstart, folder); store.set("dlfolder", folder); store.set("dlhold", hold);
-      await api("/api/downloads/start", {instance_id: b.dataset.dlstart, folder, hold});
+      const link = box.querySelector("[data-dllink]")?.value.trim();
+      if (box.id === "dlNew" && !link) return toast("Paste the app's link first.");
+      await api("/api/downloads/start", link ? {link, folder, hold} : {instance_id: b.dataset.dlstart, folder, hold});
+      if (box.id === "dlNew") box.querySelector("[data-dllink]").value = "";
     } else if (b.dataset.dlstop) await api("/api/downloads/stop", {instance_id: b.dataset.dlstop});
     else if (b.dataset.dldismiss) await api("/api/downloads/dismiss", {instance_id: b.dataset.dldismiss});
     else if (b.dataset.dlopen) return void await api("/api/open-folder", {folder: b.dataset.dlopen});
