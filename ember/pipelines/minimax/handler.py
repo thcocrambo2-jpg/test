@@ -47,7 +47,7 @@ def _minimax_model_info_text(entry) -> str:
     info = f"defaults: {d['steps']} steps, {d['sampler']} / {d['scheduler']}"
     if d["turbo_strength"] > 0:
         info += f" · turbo LoRA {d['turbo_strength']:g}"
-    elif entry.variant == "base":
+    elif entry.variant in ("base", "raw"):  # "raw" is the catalogue's word
         info += " · no turbo LoRA"
     else:
         info += " · turbo merged in, so the turbo LoRA is off"

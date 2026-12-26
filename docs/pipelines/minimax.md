@@ -220,10 +220,11 @@ download. TenStrip's "TURBO-hybrid" beta5 is ref2va underneath: compared
 on Hugging Face, its norm weights are byte-identical to Comfy-Org's
 ref2va int8 and its adaLN tables sit next to ref2va's, while the large
 attention and MLP matrices are a blend of the two plus the merged NSFW
-and turbo deltas. With the database listing nothing, the tab falls back to
+and turbo deltas. The seed also lists
+the standard `minimax-h3-ref2va-int8` second (20 steps, no turbo), so a pod with
+the tab downloads its ~21 GB too. With the database listing nothing, the tab falls back to
 the built-in `minimax-h3-ref2va-int8` (Comfy-Org's ref2va int8, ~21 GB,
-20 steps, euler / simple, no turbo LoRA — the template's RefMod recipe),
-downloaded only then.
+20 steps, euler / simple, no turbo LoRA — the template's RefMod recipe).
 
 **No Turbo LoRA control.** The only turbo LoRA the app downloads is
 lightx2v's fl2v one; the template's R2V graph uses a separate ref2v build

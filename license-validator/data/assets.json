@@ -965,6 +965,20 @@
       "trigger": "icyrealism",
       "enabled": true,
       "sort_order": 690
+    },
+    {
+      "id": "vbvr-pro-v2",
+      "name": "VBVR Pro V2",
+      "file": "H3_VBVR_Pro-V2.safetensors",
+      "source": {
+        "kind": "civitai",
+        "version": 3449495
+      },
+      "mirror": null,
+      "default_strength": 1.0,
+      "trigger": "",
+      "enabled": true,
+      "sort_order": 700
     }
   ],
   "models": [
@@ -1107,6 +1121,24 @@
       "trigger": "",
       "sampler": "lcm",
       "scheduler": "simple",
+      "turbo_strength": 0,
+      "enabled": true
+    },
+    {
+      "id": "minimax-h3-ref2va-int8",
+      "name": "MiniMax H3 ref2va int8 (template default)",
+      "file": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "source": {
+        "kind": "hf",
+        "repo": "Comfy-Org/MiniMax-H3",
+        "path": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors"
+      },
+      "mirror": null,
+      "variant": "raw",
+      "steps": 20,
+      "cfg": 1.0,
+      "turbo_lora": null,
+      "trigger": "",
       "turbo_strength": 0,
       "enabled": true
     },
@@ -1446,6 +1478,7 @@
         "mysticxxx-mmh3-v4",
         "nsfw-unlocked-v2",
         "vbvr-pro",
+        "vbvr-pro-v2",
         "doggyside-mh3-v1-0",
         "messy-bj",
         "motion-booster-v0-2",
@@ -1475,6 +1508,7 @@
         "mysticxxx-mmh3-v4",
         "nsfw-unlocked-v2",
         "vbvr-pro",
+        "vbvr-pro-v2",
         "doggyside-mh3-v1-0",
         "messy-bj",
         "motion-booster-v0-2",
@@ -1487,7 +1521,8 @@
     },
     "minimax_r2v": {
       "models": [
-        "eros-max-beta5"
+        "eros-max-beta5",
+        "minimax-h3-ref2va-int8"
       ],
       "loras": [
         "hmnsfw-aio-v2-5",
@@ -1503,6 +1538,7 @@
         "mysticxxx-mmh3-v4",
         "nsfw-unlocked-v2",
         "vbvr-pro",
+        "vbvr-pro-v2",
         "doggyside-mh3-v1-0",
         "messy-bj",
         "motion-booster-v0-2",
