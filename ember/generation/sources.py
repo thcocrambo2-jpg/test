@@ -216,6 +216,19 @@ def note_upload(name: str) -> None:
         log.warning("Could not note the upload %s: %s", name, exc)
 
 
+def forget_upload(name: str) -> None:
+    """Take a kept name off the Recent uploads list. The kept file stays:
+    a recipe may still name it, and the sweep decides when it goes.
+    Never raises, like `note_upload()`."""
+    try:
+        with _LOCK:
+            data = _read_uploads()
+            if data.pop(str(name), None) is not None:
+                _write_uploads(data)
+    except OSError as exc:
+        log.warning("Could not forget the upload %s: %s", name, exc)
+
+
 def recent_uploads(limit: int) -> list[tuple[str, float]]:
     """(name, last used) for the user's own uploads still kept, newest first."""
     with _LOCK:

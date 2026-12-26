@@ -58,7 +58,11 @@ PAGE = r'''<!DOCTYPE html>
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .copy { position: absolute; right: var(--s-2); top: var(--s-2); border: 0; border-radius: var(--r-sm); background: var(--c-media-scrim);
     color: var(--c-on-media); font: 500 var(--t-xs)/1 var(--font-sans); padding: 6px 8px; cursor: pointer; opacity: 0; transition: opacity var(--d-fast) var(--e-out); }
-  .tile:hover .copy, .copy.done { opacity: 1; }
+  .del { position: absolute; left: var(--s-2); top: var(--s-2); border: 0; border-radius: var(--r-sm); background: var(--c-media-scrim);
+    color: var(--c-on-media); font: 500 var(--t-xs)/1 var(--font-sans); padding: 6px 8px; cursor: pointer; opacity: 0; transition: opacity var(--d-fast) var(--e-out); }
+  .del:hover { background: var(--c-error); }
+  .tile:hover .copy, .tile:hover .del, .copy.done { opacity: 1; }
+  @media (hover: none) { .copy, .del { opacity: 1; } }
   .copy.done { background: var(--c-success); color: #fff; }
   .play { position: absolute; right: var(--s-2); bottom: var(--s-2); background: var(--c-media-chip); color: var(--c-on-media);
     font: 500 var(--t-xs)/1.4 var(--font-sans); padding: 2px 6px; border-radius: var(--r-sm); }
@@ -172,9 +176,10 @@ function renderGrid(which, list, force) {
     const label = item.why ? item.why : item.folder;
     tile.innerHTML = media +
       `<span class="chip" title="${esc(item.rel)}">${label ? esc(label) + " · " : ""}${fmtSize(item.size)}</span>` +
-      `<button class="copy">Copy link</button>`;
+      `<button class="copy">Copy link</button>` +
+      (which === "uploads" ? `<button class="del">Delete</button>` : "");
     tile.addEventListener("click", (e) => {
-      if (e.target.classList.contains("copy")) return;
+      if (e.target.classList.contains("copy") || e.target.classList.contains("del")) return;
       shown = list;
       openLb(i);
     });
@@ -182,8 +187,22 @@ function renderGrid(which, list, force) {
       e.stopPropagation();
       copy(fullUrl(item.url), e.target);
     });
+    const del = tile.querySelector(".del");
+    if (del) del.addEventListener("click", (e) => { e.stopPropagation(); removeUpload(item, del); });
     columns[i % cols].appendChild(tile);
   });
+}
+
+async function removeUpload(item, btn) {
+  if (!confirm("Delete " + item.name + "? Its link stops working. What was made from it stays.")) return;
+  btn.disabled = true; btn.textContent = "Deleting…";
+  try {
+    const r = await fetch(BASE + "/upload/" + encodeURIComponent(item.name), { method: "DELETE" });
+    $("progress").textContent = r.ok ? "Deleted " + item.name + "." : "Could not delete " + item.name + " (HTTP " + r.status + ").";
+  } catch (e) {
+    $("progress").textContent = "Could not delete " + item.name + " (network error).";
+  }
+  await load();
 }
 
 async function copy(text, btn) {

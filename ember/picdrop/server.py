@@ -60,6 +60,9 @@ UPLOADS = ROOT / "uploads"
 # keep it (a video, or a format the image tabs do not take)}.
 INDEX = ROOT / "index.json"
 LINK_FILE = ROOT / "link.txt"
+# Kept names of uploads deleted from the page, so what was made from them
+# stays visible after the upload itself is gone. A JSON list.
+RETIRED = ROOT / "retired.json"
 
 # Replaced on every start(), so a stopped link stays dead when the next
 # one opens. Read at request time, never captured.
@@ -122,6 +125,39 @@ def add_upload(path: Path) -> dict:
         data[path.name] = kept
         _write_index(data)
     return {"name": path.name, "ember": bool(kept)}
+
+
+def _read_retired() -> set:
+    try:
+        data = json.loads(RETIRED.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {name for name in data if isinstance(name, str)} if isinstance(data, list) else set()
+
+
+def remove_upload(name: str) -> bool:
+    """Delete one upload: its file, its index entry, and its place on the
+    Recent uploads strip. False when it is not one. Outputs made from it
+    stay visible (RETIRED), and the app's kept copy stays for their
+    recipes until the sources sweep removes it."""
+    if not name or "/" in name or name.startswith("."):
+        return False
+    with _LOCK:
+        data = _read_index()
+        if name not in data:
+            return False
+        kept = data.pop(name)
+        _write_index(data)
+        if kept:
+            retired = _read_retired() | {kept}
+            tmp = RETIRED.with_name(RETIRED.name + ".%d.part" % os.getpid())
+            tmp.write_text(json.dumps(sorted(retired)), encoding="utf-8")
+            os.replace(tmp, RETIRED)
+        still_listed = kept in data.values()
+    (UPLOADS / name).unlink(missing_ok=True)
+    if kept and not still_listed:
+        sources.forget_upload(kept)
+    return True
 
 
 def adopt_loose_files() -> int:
@@ -192,7 +228,7 @@ def _output_path(key: str) -> Path | None:
 def visible_outputs() -> dict:
     """{key: why} for every generated file this page shows."""
     with _LOCK:
-        kept = {name for name in _read_index().values() if name}
+        kept = {name for name in _read_index().values() if name} | _read_retired()
     why = {key: "from your upload" for key in recipes.keys_using(kept)}
     for key in likes.liked_keys():
         why[key] = "liked" if key not in why else why[key] + " · liked"
@@ -268,6 +304,13 @@ def create_app():
         filed = add_upload(final)
         return dict(filed, ok=True,
                     url="/%s/f/uploads/%s" % (KEY, urllib.parse.quote(final.name)))
+
+    @app.delete("/{key}/upload/{name}")
+    def delete_upload(key: str, name: str):
+        check(key)
+        if not remove_upload(name):
+            raise not_found
+        return {"ok": True}
 
     @app.get("/{key}/f/uploads/{name}")
     def upload_file(key: str, name: str):

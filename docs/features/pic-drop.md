@@ -61,6 +61,15 @@ you make records it, which is how the page finds that output. A video,
 or a format the image tabs do not take, is kept and linked but cannot be
 used as a source.
 
+## Deleting an upload
+
+Hover an upload and press **Delete**, then confirm. That removes Pic
+drop's copy, so its link answers 404, and takes it off the Recent uploads
+strip. What was already made from it stays on the page: its name is kept
+in `BASE_DIR/picdrop/retired.json`. The app's kept copy of the picture
+also stays, so **Load settings** on those outputs still works, until the
+sources store drops it like any other.
+
 ## How it fits together
 
 | Piece | Where |
@@ -73,7 +82,8 @@ used as a source.
 | Started at boot by | `ember/web/serve.py`, after the app's own link is printed |
 | The boot switch | `EMBER_PICDROP` in `ember/settings.py` |
 | Outputs made from an upload | `recipes.keys_using` in `ember/generation/recipes.py` |
-| Recent uploads strip | `sources.keep` and `sources.note_upload` |
+| Recent uploads strip | `sources.keep`, `sources.note_upload` and `sources.forget_upload` |
+| Deleting an upload | `remove_upload()` in `ember/picdrop/server.py` |
 | Likes | `ember/web/likes.py` (`OUTPUT_DIR/.likes.json`) |
 
 It listens on `127.0.0.1:7870` only. Its cloudflared tunnel runs inside
