@@ -31,6 +31,7 @@ import {
 } from './icons'
 import { recipeToken } from '@/components/SettingsToken'
 import { Lightbox } from './Lightbox'
+import { MAX_STITCH, StitchPanel } from './StitchPanel'
 import s from './gallery.module.css'
 
 /** `20261031-142305`: a zip name that sorts by when it was saved and does not
@@ -130,6 +131,9 @@ export function Gallery() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const anchor = useRef<number | null>(null)
+  /* 🎞️ Stitch: the selected videos, in grid order, handed to the panel
+   * when it opens. A copy, so the panel's order is not reset by a refetch. */
+  const [stitchClips, setStitchClips] = useState<MediaItem[] | null>(null)
 
   useEffect(() => {
     setSelected(new Set())
@@ -141,6 +145,8 @@ export function Gallery() {
   /* What the selection bar's heart does: un-heart only when every picked
    * file already has one, so a mixed selection is liked whole. */
   const allLiked = selecting && (items ?? []).every((item) => !selected.has(item.id) || item.liked)
+  /* Only the videos in a selection can be stitched; pictures are left out. */
+  const selectedVideos = (items ?? []).filter((item) => selected.has(item.id) && item.kind === 'video')
   /* What the lightbox has been shown, kept for as long as it is open.
    *
    * A page holds 50 files and new ones arrive at the front, so a refresh
@@ -498,6 +504,21 @@ export function Gallery() {
               >
                 <DownloadIcon /> Download
               </Button>
+              {selectedVideos.length >= 2 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy || selectedVideos.length > MAX_STITCH}
+                  onClick={() => setStitchClips(selectedVideos)}
+                  title={
+                    selectedVideos.length > MAX_STITCH
+                      ? `At most ${MAX_STITCH} videos in one stitch`
+                      : `Join these ${selectedVideos.length} videos into one`
+                  }
+                >
+                  🎞️ Stitch
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="danger"
@@ -672,6 +693,8 @@ export function Gallery() {
           </Button>
         </div>
       )}
+
+      <StitchPanel open={stitchClips !== null} clips={stitchClips ?? []} onClose={() => setStitchClips(null)} />
 
       {viewIndex >= 0 && (
         <Lightbox

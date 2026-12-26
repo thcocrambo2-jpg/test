@@ -265,6 +265,17 @@ def main() -> None:
                 "it must be 403" % (method, path, status)
             )
 
+    # Stitch is a Gallery action: a licence without the Gallery gets none
+    # of it.
+    for path, method in (("/api/v1/stitch", "GET"), ("/api/v1/stitch", "POST"),
+                         ("/api/v1/stitch/cancel", "POST")):
+        status = _probe(client, path, {method})
+        if status != 403:
+            failures.append(
+                "%s %s answered %d for a licence without the Gallery — "
+                "it must be 403" % (method, path, status)
+            )
+
     # The picture libraries: no weights behind them either, so the route
     # gate is the only one on this side. Both the manifest and a picture.
     for name in LIBRARIES:

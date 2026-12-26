@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse
 from ember import features
 from ember.web import gallery_index
 from ember.web import likes
+from ember.web import stitch
 from ember.generation import recipes
 from ember.generation import sources
 from ember.web import tabschema
@@ -292,6 +293,34 @@ def register(api: APIRouter) -> None:
         except OSError:
             raise HTTPException(500, "The favourites could not be saved.")
         return {"changed": changed, "failed": failed}
+
+    # ── stitch ──────────────────────────────────────────────────────
+
+    gallery_only = [Depends(require_auth),
+                    Depends(require_feature(features.Key.GALLERY))]
+
+    @api.get("/stitch", dependencies=gallery_only)
+    def stitch_status():
+        """The current or last stitch: status, mode, progress, output."""
+        return stitch.status()
+
+    @api.post("/stitch", dependencies=gallery_only)
+    def stitch_start(body: dict = Body(default={})):
+        """Join videos into one: `{"ids": [...]}`, in the order wanted.
+
+        Returns at once; the stitch runs in the background (stitch.py), and
+        GET /stitch says how it is going. 400 for a request that cannot be
+        stitched, 409 while another one runs."""
+        try:
+            return stitch.start(body.get("ids"))
+        except stitch.StitchError as exc:
+            raise HTTPException(400, str(exc))
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc))
+
+    @api.post("/stitch/cancel", dependencies=gallery_only)
+    def stitch_cancel():
+        return stitch.cancel()
 
     @api.delete("/gallery/{path_id:path}",
                 dependencies=[Depends(require_auth),

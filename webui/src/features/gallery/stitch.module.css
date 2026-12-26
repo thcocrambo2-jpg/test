@@ -1,0 +1,85 @@
+/* 🎞️ Stitch panel — StitchPanel.tsx. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.text {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--t-sm);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  max-height: min(55vh, 520px);
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-panel);
+  cursor: grab;
+}
+
+.rowOver {
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+
+.handle {
+  color: var(--c-text-faint);
+  font-size: var(--t-xs);
+  letter-spacing: -2px;
+}
+
+.index {
+  width: 1.5em;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--c-text-muted);
+}
+
+.thumb {
+  width: 64px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  background: var(--c-bg-sunken);
+  flex: none;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+}
+
+.moves {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+
+.actions {
+  display: flex;
+  gap: var(--s-2);
+  justify-content: flex-end;
+}

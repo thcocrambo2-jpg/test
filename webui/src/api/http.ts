@@ -10,6 +10,7 @@ import type {
   FaceLoraRecover,
   FaceLoraState,
   PicdropStatus,
+  StitchStatus,
   GalleryPage,
   PresetList,
   PromptPage,
@@ -448,6 +449,15 @@ export const httpClient: ApiClient = {
   },
 
   // ── 📤 Pic drop ──
+  getStitch() {
+    return get<StitchStatus>('/stitch')
+  },
+  startStitch(ids: string[]) {
+    return send<StitchStatus>('/stitch', { ids })
+  },
+  cancelStitch() {
+    return send<StitchStatus>('/stitch/cancel')
+  },
   getPicdrop() {
     return get<PicdropStatus>('/picdrop')
   },

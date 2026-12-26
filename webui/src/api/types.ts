@@ -339,6 +339,22 @@ export interface Session {
   features: string[]
 }
 
+/** 🎞️ Stitch: videos joined, in order, into one (ember/web/stitch.py). */
+export interface StitchStatus {
+  status: 'idle' | 'running' | 'done' | 'failed' | 'cancelled'
+  id?: string
+  /** `copy` joins without re-encoding; `encode` when the clips differ. */
+  mode?: 'copy' | 'encode' | null
+  /** 0–1. */
+  progress?: number
+  clips?: number
+  /** The new video's path id, once done. */
+  output?: string | null
+  error?: string | null
+  startedAt?: number
+  finishedAt?: number | null
+}
+
 /** 📤 Pic drop, the second page an admin can start beside the app. */
 export interface PicdropStatus {
   running: boolean
@@ -771,6 +787,11 @@ export interface ApiClient {
   /** Fetch a backed-up checkpoint, install it as its run's LoRA and publish
    *  it, in the publish slot — follow it in `getFaceLora().publish`. */
   recoverFaceLora(request: FaceLoraRecover): Promise<void>
+  // ── 🎞️ Stitch ──
+  getStitch(): Promise<StitchStatus>
+  /** `ids` in the order to join them; returns at once, the stitch runs on. */
+  startStitch(ids: string[]): Promise<StitchStatus>
+  cancelStitch(): Promise<StitchStatus>
   // ── 📤 Pic drop (admin licences only) ──
   getPicdrop(): Promise<PicdropStatus>
   /** Resolves once its server and tunnel are up — a few seconds. */
