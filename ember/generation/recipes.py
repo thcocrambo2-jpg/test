@@ -296,6 +296,32 @@ def for_path(path) -> dict | None:
         return _load().get(key)
 
 
+def keys_using(names) -> set[str]:
+    """The keys of every generated file whose recipe names one of `names`.
+
+    `names` are kept source names (`sources.keep`), so this answers "which
+    outputs were made from these pictures" — Pic drop's question
+    (ember/picdrop). Looked for in every field value, the way
+    `sources.sweep` looks, rather than by working out which fields are
+    images: a recipe stores an images field's names as a list.
+    """
+    wanted = {name for name in names if isinstance(name, str)}
+    if not wanted:
+        return set()
+    with _LOCK:
+        rows = list(_load().values())
+    found = set()
+    for row in rows:
+        for field in row.get("fields") or []:
+            if not (isinstance(field, (list, tuple)) and len(field) > 1):
+                continue
+            values = field[1] if isinstance(field[1], list) else [field[1]]
+            if any(isinstance(value, str) and value in wanted for value in values):
+                found.add(row["key"])
+                break
+    return found
+
+
 def forget(path) -> None:
     """Drop the recipe for a file that has just been deleted.
 

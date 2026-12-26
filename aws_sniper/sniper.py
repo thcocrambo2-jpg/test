@@ -56,7 +56,9 @@ USERDATA_TEMPLATE = HERE / "userdata.sh"
 DEFAULT_AMI_PARAM = ("/aws/service/deeplearning/ami/x86_64/"
                      "base-oss-nvidia-driver-gpu-ubuntu-24.04/latest/ami-id")
 TAG_KEY, TAG_VALUE = "sniper", "ember"
-ENV_KEYS = ("EMBER_LICENSE_KEY", "EMBER_NODE_TAG", "HF_TOKEN", "CIVITAI_TOKEN")
+# EMBER_PICDROP=1 starts Pic drop beside the app (docs/features/pic-drop.md).
+ENV_KEYS = ("EMBER_LICENSE_KEY", "EMBER_NODE_TAG", "HF_TOKEN", "CIVITAI_TOKEN",
+            "EMBER_PICDROP")
 REQUIRED_ENV = ("EMBER_LICENSE_KEY", "EMBER_NODE_TAG")
 PLACEHOLDER_HINTS = ("your-", "xxxx", "XXXX")
 
@@ -197,7 +199,7 @@ def check_env(env: dict) -> None:
 
 
 def ember_env_text(env: dict) -> str:
-    """/etc/ember.env as userdata.sh writes it: the app's four values only."""
+    """/etc/ember.env as userdata.sh writes it: the ENV_KEYS values only."""
     check_env(env)
     return "".join("%s=%s\n" % (k, "" if is_placeholder(env.get(k, "")) else env[k])
                    for k in ENV_KEYS)

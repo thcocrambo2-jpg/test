@@ -3,6 +3,7 @@ import { useSession } from '@/api/queries'
 import { Button, Pill, Skeleton } from '@/components/ui'
 import { useTheme } from '@/theme/useTheme'
 import { daysUntil, formatDate } from '@/lib/util'
+import { PicdropButton } from './PicdropButton'
 import s from './shell.module.css'
 
 /*
@@ -14,7 +15,8 @@ import s from './shell.module.css'
  * licence facts are routinely null (a key can name no plan and have no
  * expiry), so neither renders a placeholder.
  *
- * The theme toggle sits here because it applies to the whole application.
+ * The theme toggle sits here because it applies to the whole application,
+ * and so does Pic drop — shown to admin licences only.
  */
 export function Header() {
   const { data: session, isLoading } = useSession()
@@ -58,6 +60,8 @@ export function Header() {
             )}
           </>
         )}
+
+        {session?.isAdmin && <PicdropButton />}
 
         <Button
           variant="ghost"

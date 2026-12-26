@@ -27,6 +27,7 @@ Every environment variable the app reads, in one place:
     EMBER_UI_REQUIRE_TOKEN      1 demands the UI token in the URL fragment
     EMBER_SKIP_LAUNCH           start everything, then stop before serving
     EMBER_PODCHECK              0 skips the startup pod check, 1 forces it
+    EMBER_PICDROP               1 starts Pic drop at boot (admin licences only)
     EMBER_MIRROR_USER           the Hugging Face account the mirrors live under
     EMBER_NO_MIRROR             1 downloads from upstream, never the mirror
     EMBER_CATALOG_FILE          read the catalogue from this file, not the server
@@ -339,6 +340,15 @@ SKIP_LAUNCH = bool(_env("SKIP_LAUNCH"))
 # turns it off, any other value turns it on; unset, it runs on RunPod pods
 # only. One spelling: it is newer than the KREA2_ names.
 PODCHECK = (os.environ.get("EMBER_PODCHECK") or "").strip().lower()
+
+# Pic drop (ember/picdrop): a second, small page on its own port and quick
+# tunnel, for uploading pictures and seeing the outputs made from them.
+# Admin licences only. An admin can start it from the header at any time;
+# set to 1 (or true/yes/on) it also starts at boot — on an admin licence,
+# and ignored on any other. One spelling, like EMBER_PODCHECK. See
+# docs/features/pic-drop.md.
+PICDROP = (os.environ.get("EMBER_PICDROP") or "").strip().lower() in (
+    "1", "true", "yes", "on")
 
 # The Hugging Face account the weight mirrors live under, and the escape
 # hatch that ignores them. EMBER_NO_MIRROR=1 goes straight to upstream —

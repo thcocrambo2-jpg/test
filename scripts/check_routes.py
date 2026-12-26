@@ -254,6 +254,17 @@ def main() -> None:
                 "working tab." % (path, status, key)
             )
 
+    # Pic drop's switch: admin licences only, whatever the features. This
+    # licence is no admin's (a dry run never is), so all three refuse.
+    for path, method in (("/api/v1/picdrop", "GET"), ("/api/v1/picdrop/start", "POST"),
+                         ("/api/v1/picdrop/stop", "POST")):
+        status = _probe(client, path, {method})
+        if status != 403:
+            failures.append(
+                "%s %s answered %d for a licence that is not an admin's — "
+                "it must be 403" % (method, path, status)
+            )
+
     # The picture libraries: no weights behind them either, so the route
     # gate is the only one on this side. Both the manifest and a picture.
     for name in LIBRARIES:

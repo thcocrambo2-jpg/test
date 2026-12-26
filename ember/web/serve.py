@@ -32,7 +32,7 @@ import urllib.request
 from pathlib import Path
 
 from ember.logs import log
-from ember.settings import TEMP_DIR
+from ember.settings import PICDROP, TEMP_DIR
 
 # Where the quick tunnel URL appears in cloudflared's own output. It
 # writes it to stderr in a box of ASCII art, so this is a search rather
@@ -174,6 +174,21 @@ def serve(port: int = 7860, host: str = "0.0.0.0", tunnel: bool = True,
                         "app is still running on %s", exc, url)
     announce(url, api.TOKEN)
 
+    # Pic drop: its own port and quick tunnel, for admin licences only.
+    # An admin starts it from the header (routes/picdrop.py); with
+    # EMBER_PICDROP=1 it starts here, after the app's link is out so it can
+    # never hold that up. start() never raises.
+    from ember.licensing import seat as licensing
+    from ember.picdrop import server as picdrop
+
+    picdrop.configure(start_tunnel if tunnel else None)
+    if PICDROP:
+        if licensing.is_admin():
+            picdrop.start()
+        else:
+            log.info("EMBER_PICDROP is set, but Pic drop is for admin "
+                     "licences only — not starting it")
+
     try:
         while thread.is_alive():
             time.sleep(1)
@@ -181,6 +196,7 @@ def serve(port: int = 7860, host: str = "0.0.0.0", tunnel: bool = True,
         log.info("Stopping")
     finally:
         server.should_exit = True
+        picdrop.stop()
         if proc is not None:
             proc.terminate()
 

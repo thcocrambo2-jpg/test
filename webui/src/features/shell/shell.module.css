@@ -364,3 +364,55 @@
     padding-bottom: var(--s-16);
   }
 }
+
+/* 📤 Pic drop (PicdropButton.tsx): admin licences only. */
+.picdropDot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: var(--s-1);
+  border-radius: 50%;
+  background: var(--c-success);
+}
+
+.picdrop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.picdropText,
+.picdropNote {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--t-sm);
+}
+
+.picdropNote {
+  font-size: var(--t-xs);
+  color: var(--c-text-faint);
+}
+
+.picdropRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.picdropLink {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.picdropUrl {
+  display: block;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-bg-sunken);
+  font: var(--t-xs) / 1.5 var(--font-mono);
+  word-break: break-all;
+  user-select: all;
+}

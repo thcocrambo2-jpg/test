@@ -9,6 +9,7 @@ import type {
   FaceLoraPublish,
   FaceLoraRecover,
   FaceLoraState,
+  PicdropStatus,
   GalleryPage,
   PresetList,
   PromptPage,
@@ -444,6 +445,17 @@ export const httpClient: ApiClient = {
   },
   async recoverFaceLora(request: FaceLoraRecover) {
     await send<unknown>('/face-lora/recover', request)
+  },
+
+  // ── 📤 Pic drop ──
+  getPicdrop() {
+    return get<PicdropStatus>('/picdrop')
+  },
+  startPicdrop() {
+    return send<PicdropStatus>('/picdrop/start')
+  },
+  stopPicdrop() {
+    return send<PicdropStatus>('/picdrop/stop')
   },
 }
 

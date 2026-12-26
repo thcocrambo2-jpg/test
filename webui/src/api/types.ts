@@ -332,8 +332,22 @@ export interface Session {
   expiresAt: string | null
   modelCount: number
   gpuCount: number
+  /** One of our own licences rather than a customer's — the licence server's
+   *  word. Shows admin-only controls (Pic drop); the API refuses them anyway. */
+  isAdmin: boolean
   /** Feature keys this licence grants. The nav renders from this. */
   features: string[]
+}
+
+/** 📤 Pic drop, the second page an admin can start beside the app. */
+export interface PicdropStatus {
+  running: boolean
+  /** The whole link, key included — only while running. */
+  link: string | null
+  /** Epoch seconds. */
+  startedAt: number | null
+  /** Why the last start failed, or why it has no public link. */
+  error: string | null
 }
 
 // --------------------------------------------------------------- jobs
@@ -757,6 +771,11 @@ export interface ApiClient {
   /** Fetch a backed-up checkpoint, install it as its run's LoRA and publish
    *  it, in the publish slot — follow it in `getFaceLora().publish`. */
   recoverFaceLora(request: FaceLoraRecover): Promise<void>
+  // ── 📤 Pic drop (admin licences only) ──
+  getPicdrop(): Promise<PicdropStatus>
+  /** Resolves once its server and tunnel are up — a few seconds. */
+  startPicdrop(): Promise<PicdropStatus>
+  stopPicdrop(): Promise<PicdropStatus>
 }
 
 /** The trainer's settings, as ember/trainer/run.py DEFAULTS has them. */
