@@ -1,0 +1,16 @@
+# The Linux build toolchain, used by scripts/build_linux.sh.
+#
+# Not the app's image (that is ../Dockerfile). This one exists because a
+# Nuitka binary will not start on a glibc older than the build machine's:
+# the pods are Ubuntu 24.04 (glibc 2.39, Python 3.12), so the build has to
+# happen on 24.04 even when the desktop runs something newer.
+#
+# No Python packages here: they live in the repo's .venv-build/. And no
+# credentials: license-validator/.env is only read from the mounted checkout.
+FROM ubuntu:24.04
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        build-essential patchelf ccache \
+        python3 python3-dev python3-venv \
+        git curl ca-certificates xxd file && \
+    rm -rf /var/lib/apt/lists/*

@@ -181,6 +181,28 @@ Expect `ComfyUI already present … — skipping clone`, `ComfyUI API on port
 ClownsharKSampler_Beta is registered`. A **fresh** pod is the real
 end-to-end test — only that exercises the clone and download paths.
 
+## Building on a Linux desktop (Docker)
+
+A desktop newer than the pod image (Ubuntu 26.04 has glibc 2.43) must not
+compile directly: the pods are on glibc 2.39 and the binary may not start
+there. `scripts/build_linux.sh` runs the usual make targets inside an
+Ubuntu 24.04 container instead, against the Python 3.12 venv in
+`.venv-build/`. It needs Docker and nothing else, and creates both on
+first use:
+
+```bash
+scripts/build_linux.sh setup      # create or update the environment only
+scripts/build_linux.sh check      # credentials, publishes nothing
+scripts/build_linux.sh compile    # dist/ember, publishes nothing
+scripts/build_linux.sh publish    # upload the dist/ember already built
+scripts/build_linux.sh release    # compile, then publish to "stable"
+```
+
+`requirements.txt` is applied on every run, so the version drift described
+above cannot happen here. The venv only works inside the container: its
+`python` points at the container's 3.12. To start over, delete
+`.venv-build/`; that also clears the compile cache.
+
 ## Building locally in WSL2 (optional)
 
 The pod image is `runpod/pytorch:…-ubuntu2404` → glibc 2.39, Python 3.12,

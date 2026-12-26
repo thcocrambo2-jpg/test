@@ -276,17 +276,17 @@ check-args:
 	python3 scripts/check_docs.py
 
 compile: check-args
-	@./build.sh --no-publish
+	@bash ./build.sh --no-publish
 
 publish:
 	@$(LOAD_ENV)
 	$(LOAD_WRITE)
-	./build.sh --upload-only
+	bash ./build.sh --upload-only
 
 release: check-args
 	@$(LOAD_ENV)
 	$(LOAD_WRITE)
-	./build.sh -y
+	bash ./build.sh -y
 
 # Publish the pod start script on its own.
 #
