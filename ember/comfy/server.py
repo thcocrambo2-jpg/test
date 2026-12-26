@@ -146,6 +146,10 @@ def start_comfyui(port: int = COMFY_PORT, log_path=COMFY_LOG, extra_args=()):
         "--output-directory", str(OUTPUT_DIR),
         "--temp-directory", str(TEMP_DIR / "comfy_temp"),
         "--disable-auto-launch",
+        # Keeps the prompt and workflow out of saved PNGs and videos
+        # (SaveImage, SaveVideo). Nothing here reads them back: recipes
+        # live in OUTPUT_DIR/.recipes.jsonl.
+        "--disable-metadata",
         # Here rather than at the call sites so the Wan instance and the
         # ensure_alive() restart get them too, not just the main one.
         *dynamic_vram_args(),

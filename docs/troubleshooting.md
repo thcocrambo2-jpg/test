@@ -96,8 +96,11 @@ More in [Docker](running/docker.md).
 
 ## Inspecting a generated image
 
-Every generated image carries its workflow. To read it back — PowerShell or
-bash:
+ComfyUI is started with `--disable-metadata`, so new pictures and videos carry
+no prompt or workflow (only the video encoder's own tags remain). Recipes are
+kept apart, in `outputs/.recipes.jsonl`. The script below still reads the
+workflow out of older images, or any uploaded picture that has one —
+PowerShell or bash:
 
 ```bash
 python3 scripts/inspect_image_metadata.py                  # ComfyUI's input dir
@@ -107,9 +110,8 @@ python3 scripts/inspect_image_metadata.py --full           # no truncation
 python3 scripts/inspect_image_metadata.py --json           # machine-readable
 ```
 
-That is the fastest way to answer "which model and which LoRA actually
-produced this", and the first thing to check when a recipe reloads with a
-control that looks wrong.
+For a new output, "which model and which LoRA produced this" is answered by
+its recipe in the Gallery instead.
 
 ## When nothing above fits
 
