@@ -310,6 +310,16 @@
   #tab-chat .autoPill .at, #tab-chat .autoPill .caret { display:none; }   /* just ⤒ and a coloured dot */
   #tab-chat .autoPill .dot { display:block; }
   #tab-chat .composerWrap { padding:0 var(--s-3) var(--s-3); }
+  /* The bar under the message box: 2 buttons, 4 pills, the cost and Send
+     are wider than a phone, and in one unwrapping row Send was pushed off
+     the right edge. Wrapped, Send keeps the right end of the last line. */
+  #tab-chat .cbar { flex-wrap:wrap; row-gap:var(--s-1); }
+  #tab-chat .cbar .pill { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+  #tab-chat .cbar .send { margin-left:auto; flex:none; }
+  /* 16px, or iOS zooms the page in on focus and the bar slides out of view.
+     The highlight layer must match the textarea exactly. */
+  #tab-chat .composer textarea, #tab-chat .hl { font-size:16px; }
+  #tab-chat .hintline { display:none; }   /* keyboard shortcuts: no use on a phone */
   #tab-chat .bubble { max-width:92%; }
   #tab-chat .pop .two { grid-template-columns:1fr; }
   #tab-chat .acts { opacity:1; }
