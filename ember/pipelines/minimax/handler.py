@@ -17,6 +17,7 @@ from ember.generation.loras import (
     _skipped_note,
     stored_lora,
 )
+from ember.generation import ref_video
 from ember.generation.runner import _png_bytes, _run_tag, _run_wan_jobs
 from ember.licensing import presets
 from ember.pipelines.common import model_file_available, resolve_model
@@ -24,6 +25,7 @@ from ember.pipelines.minimax.constants import (
     MINIMAX_FPS,
     MINIMAX_R2V_DEFAULT_REF_SIZE,
     MINIMAX_R2V_MAX_REFERENCES,
+    MINIMAX_R2V_MIN_VIDEO_FRAMES,
     MINIMAX_R2V_REF_SHORT_EDGE,
     MINIMAX_R2V_REF_SIZES,
     MINIMAX_SAMPLING_DEFAULTS,
@@ -126,18 +128,22 @@ def _minimax_jobs(*, prompt, base_seed, steps, width, height, seconds,
                   sampler, scheduler, shift_video, shift_audio,
                   turbo_strength, batch_count, prefix, loras, unet,
                   image_name=None, reference_names=None,
-                  ref_image_size="match") -> list:
+                  ref_image_size="match", reference_video=None,
+                  reference_video_sound=False) -> list:
     """The per-clip job dicts the MiniMax tabs hand to _run_wan_jobs.
 
     One function because the tabs differ only in what conditions the clip
     — `image_name`, which the text tab leaves None so the builder leaves
-    LoadImage out, or the reference tab's `reference_names` and
-    `ref_image_size` — and everything else about a clip is decided the
-    same way on all three.
+    LoadImage out, or the reference tab's `reference_names`,
+    `ref_image_size` and optional video — and everything else about a clip
+    is decided the same way on all three.
     """
     references = ({"reference_names": reference_names,
                    "ref_image_size": ref_image_size}
                   if reference_names is not None else {})
+    if reference_video is not None:
+        references.update(reference_video=reference_video,
+                          reference_video_sound=reference_video_sound)
     return [{
         "prompt": prompt or "", "seed": base_seed + i, "steps": int(steps),
         "width": width, "height": height,
@@ -272,12 +278,15 @@ def prepare_reference(image: Image.Image) -> Image.Image:
 def generate_minimax_r2v(references, prompt, model, aspect, ref_size, seed,
                          randomize, steps, resolution, seconds, sampler,
                          scheduler, shift_video, shift_audio, batch_count,
-                         save_preset, preset_name, *lora_slots):
+                         save_preset, preset_name, video, video_sound,
+                         *lora_slots):
     """MiniMax R2V tab: a clip with sound built from reference pictures.
 
     `references` is the list in the order the form numbers them, so
     <Picture 1> in the prompt is references[0]. The clip has no first
-    frame: its shape is the Aspect ratio's, as on the text tab.
+    frame: its shape is the Aspect ratio's, as on the text tab. `video`
+    is an optional RefVideo, <Video 1>, and `video_sound` sends its sound
+    along as <Audio 1>; neither is part of a preset.
     """
     references = [image for image in (references or []) if image is not None]
     if not references:
@@ -317,6 +326,24 @@ def generate_minimax_r2v(references, prompt, model, aspect, ref_size, seed,
         yield [], None, (notice + "❌ Uploading the references to ComfyUI "
                          f"failed: {exc}"), 0
         return
+    video_name, has_sound = None, False
+    if video is not None:
+        try:
+            data, has_sound = ref_video.prepare(
+                video, frames=minimax_frames(seconds), fps=MINIMAX_FPS,
+                max_area=width * height,
+                min_frames=MINIMAX_R2V_MIN_VIDEO_FRAMES,
+                sound=bool(video_sound))
+            video_name = client.upload_video(data, f"minimax_{tag}.mp4")
+        except ref_video.VideoError as exc:
+            yield [], None, f"{notice}❌ {exc}", 0
+            return
+        except Exception as exc:
+            yield [], None, (notice + "❌ Sending the reference video to "
+                             f"ComfyUI failed: {exc}"), 0
+            return
+        if video_sound and not has_sound:
+            notice += "The reference video has no sound, so none was used.\n"
     loras, skipped = _resolve_lora_slots(MINIMAX_R2V, lora_slots)
     notice += _skipped_note(skipped)
     jobs = _minimax_jobs(prompt=prompt, base_seed=base_seed, steps=steps,
@@ -329,7 +356,9 @@ def generate_minimax_r2v(references, prompt, model, aspect, ref_size, seed,
                          ref_image_size=MINIMAX_R2V_REF_SIZES.get(
                              ref_size,
                              MINIMAX_R2V_REF_SIZES[
-                                 MINIMAX_R2V_DEFAULT_REF_SIZE]))
+                                 MINIMAX_R2V_DEFAULT_REF_SIZE]),
+                         reference_video=video_name,
+                         reference_video_sound=has_sound)
     for videos, latest, status in _run_wan_jobs(
             jobs, builder=build_minimax_video_workflow, comfy_client=client):
         yield videos, latest, notice + status, base_seed

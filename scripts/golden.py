@@ -105,6 +105,7 @@ IMAGE_SIZE = (653, 431)
 # without a fixed answer here every image handler's workflow would differ
 # from itself between two runs.
 UPLOADED = "golden_upload.png"
+UPLOADED_VIDEO = "golden_input.mp4"
 
 # The picture the refine cases refine, in place of a file on disk. Its
 # size reaches only the uploaded start image, which is stubbed: the
@@ -282,6 +283,7 @@ def patch(users, capture) -> None:
     `ensure_alive`, which it patches before anything imports it.
     """
     from ember.comfy import client
+    from ember.generation import ref_video
     from ember.licensing import presets
 
     for name in (
@@ -334,9 +336,13 @@ def patch(users, capture) -> None:
 
     presets.save = save
 
+    # ffmpeg's half of a reference video. The sound is there when asked for.
+    ref_video.prepare = lambda video, *, sound, **_: (video.data, sound)
+
     for comfy_client in (client.client, client.wan_client):
         comfy_client.run = capture.run
         comfy_client.upload_image = lambda data, name: UPLOADED
+        comfy_client.upload_video = lambda data, name: UPLOADED_VIDEO
         comfy_client.free_models = lambda *a, **k: True
         comfy_client.interrupt = lambda *a, **k: None
 
@@ -443,6 +449,8 @@ def cases(module) -> dict:
     # References of different shapes, so "Same as reference 1" has a shape
     # to take and the order is visible in the sizes.
     from PIL import Image
+
+    from ember.generation.ref_video import RefVideo
     references = [Image.new("RGB", size, (40 * n % 255, 90, 160))
                   for n, size in enumerate(
                       [(1536, 2048), (1080, 1350), (1920, 1080),
@@ -678,7 +686,7 @@ def cases(module) -> dict:
             "eros-max-beta5", "9:16 (Portrait Widescreen)",
             "Match the clip (faster)", 6543210, False, 6,
             "Standard (0.7 MP — the template default)", 5, "lcm", "simple",
-            12.0, 3.0, 1, True, "Golden",
+            12.0, 3.0, 1, True, "Golden", None, False,
         ) + minimax_triples({0: (True, "mysticxxx-mmh3-v4")}),
 
         # All nine, the node's limit, at full detail ("max") on the native
@@ -689,7 +697,29 @@ def cases(module) -> dict:
             "eros-max-beta5", "16:9 (Widescreen)",
             "Full detail (2048 short edge, slower)", 6543201, False, 8,
             "Native 768p (short edge 768, slower)", 7, "euler", "simple",
-            10.0, 3.0, 1, False, "",
+            10.0, 3.0, 1, False, "", None, False,
+        ) + minimax_triples({}),
+
+        # One reference and a video with its sound: LoadVideo and
+        # GetVideoComponents on ref_video_0 and ref_video_audio_0. The two
+        # cases above are the proof that no video adds nothing.
+        "generate_minimax_r2v_video": (
+            references[:1], "<Subject 1> from <Picture 1> walks as in "
+            "<Video 1>, with the sound of <Audio 1>",
+            "eros-max-beta5", "9:16 (Portrait Widescreen)",
+            "Match the clip (faster)", 6543212, False, 6,
+            "Standard (0.7 MP — the template default)", 5, "lcm", "simple",
+            12.0, 3.0, 1, False, "", RefVideo(b"video"), True,
+        ) + minimax_triples({}),
+
+        # The same with the sound left out: the frames alone.
+        "generate_minimax_r2v_video_silent": (
+            references[:1], "<Subject 1> from <Picture 1> walks as in "
+            "<Video 1>",
+            "eros-max-beta5", "9:16 (Portrait Widescreen)",
+            "Match the clip (faster)", 6543213, False, 6,
+            "Standard (0.7 MP — the template default)", 5, "lcm", "simple",
+            12.0, 3.0, 1, False, "", RefVideo(b"video"), False,
         ) + minimax_triples({}),
 
         # Z-Image, the Upscale tick off: the template's Turbo graph and
@@ -821,7 +851,9 @@ CASE_HANDLERS = {"generate_zimage_upscale": "generate_zimage",
                  "generate_wan_video_5b_smooth": "generate_wan_video",
                  "generate_minimax_video_eros": "generate_minimax_video",
                  "generate_minimax_t2v_shift": "generate_minimax_t2v",
-                 "generate_minimax_r2v_nine": "generate_minimax_r2v"}
+                 "generate_minimax_r2v_nine": "generate_minimax_r2v",
+                 "generate_minimax_r2v_video": "generate_minimax_r2v",
+                 "generate_minimax_r2v_video_silent": "generate_minimax_r2v"}
 
 
 def check_settings(name, args, settings) -> None:

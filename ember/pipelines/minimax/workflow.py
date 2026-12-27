@@ -310,6 +310,8 @@ def build_minimax_video_workflow(
     image_name: str | None = None,
     reference_names=None,
     ref_image_size: str = "match",
+    reference_video: str | None = None,
+    reference_video_sound: bool = False,
     loras=(),
     filename_prefix: str = "minimax/MiniMaxH3",
     unet: str = MINIMAX_UNET,
@@ -347,6 +349,12 @@ def build_minimax_video_workflow(
     `ref_image_size` ("match" or "max") is how large it encodes them. Its
     two outputs are the image node's, so everything after it is the same
     graph. `image_name` is ignored then.
+
+    `reference_video` adds one uploaded video to that graph, already at
+    24 fps and the clip's length (generation/ref_video.py): LoadVideo and
+    GetVideoComponents feed its frames to ref_videos.ref_video_0, which
+    the prompt calls <Video 1>. `reference_video_sound` wires its sound to
+    the matching ref_video_audio_0, <Audio 1>. None adds no node at all.
     """
     wf = {
         "unet": {
@@ -429,6 +437,20 @@ def build_minimax_video_workflow(
                 "inputs": {"image": name},
             }
             conditioning[f"ref_images.ref_image_{i}"] = [f"ref{i}", 0]
+        if reference_video is not None:
+            wf["ref_video"] = {
+                "class_type": "LoadVideo",
+                "inputs": {"file": reference_video},
+            }
+            # Outputs: 0 = the frames, 1 = the sound.
+            wf["ref_video_parts"] = {
+                "class_type": "GetVideoComponents",
+                "inputs": {"video": ["ref_video", 0]},
+            }
+            conditioning["ref_videos.ref_video_0"] = ["ref_video_parts", 0]
+            if reference_video_sound:
+                conditioning["ref_video_audios.ref_video_audio_0"] = [
+                    "ref_video_parts", 1]
         cond_node, cond_class = "r2v", "MiniMaxH3ReferenceToVideo"
     else:
         if image_name is not None:

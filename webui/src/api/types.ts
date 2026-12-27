@@ -20,6 +20,8 @@ export type FieldType =
   /** A numbered list of pictures, at most `max`, in the order the handler
    *  receives them. The value is a `File[]`. */
   | 'images'
+  /** One video file, or null. */
+  | 'video'
 
 /** Which column a field lands in.
  *

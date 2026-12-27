@@ -18996,6 +18996,25 @@
           "elem_id": null
         },
         {
+          "type": "Video",
+          "label": "Reference video (optional)",
+          "value": null,
+          "minimum": null,
+          "maximum": null,
+          "placeholder": null,
+          "interactive": null,
+          "visible": true,
+          "elem_id": null
+        },
+        {
+          "type": "Checkbox",
+          "label": "Use the video's sound",
+          "value": false,
+          "interactive": null,
+          "visible": true,
+          "elem_id": null
+        },
+        {
           "type": "Checkbox",
           "label": "On",
           "value": false,
@@ -20181,7 +20200,9 @@
         "shift_audio",
         "batch_count",
         "save_preset",
-        "preset_name"
+        "preset_name",
+        "video",
+        "video_sound"
       ],
       "varargs": "lora_slots",
       "keyword_only": []

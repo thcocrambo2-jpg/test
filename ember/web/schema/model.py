@@ -115,6 +115,7 @@ class Field:
     kind: str                       # text|textarea|number|slider|select|...
                                     # image: one picture; images: a list of
                                     # them, at most `hi`, in the user's order
+                                    # video: one video, as a RefVideo
     default: Any = None             # value, or a callable read late
     choices: Any = None             # sequence, or a callable read late
     lo: float | None = None
@@ -223,6 +224,8 @@ class Field:
             if self.hi is not None and len(images) > int(self.hi):
                 raise Invalid(self.name, "at most %d images" % int(self.hi))
             return images
+        if kind == "video":
+            return value                     # api.py's uploads again
         if kind == "bool":
             if isinstance(value, str):
                 return value.lower() in ("1", "true", "yes", "on")
@@ -283,6 +286,9 @@ class Field:
             if not kept:
                 return False, None
             return True, kept
+        if kind == "video":
+            # Never kept, so there is nothing to hand back.
+            return False, None
         if kind == "bool":
             return True, bool(value)
         if kind in ("text", "textarea"):
@@ -532,7 +538,8 @@ class TabSchema:
             copy sources.py keeps so a recipe can hand the picture back —
             or as None when there is no copy, as it always used to be. A
             list of pictures is stored as the list of those names, in
-            order, or None when none was kept.
+            order, or None when none was kept. A video is never kept, so
+            its row is always None.
         """
         kept = kept or {}
         rows = []
@@ -610,7 +617,7 @@ class TabSchema:
         given = given if isinstance(given, dict) else {}
         values, notes = {}, []
         for f in self.named():
-            if not f.record or f.kind in ("image", "images"):
+            if not f.record or f.kind in ("image", "images", "video"):
                 continue
             if f.name not in given or not f.available():
                 continue

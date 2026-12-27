@@ -7,6 +7,7 @@ import { markOwn } from '@/lib/ownFiles'
 import s from './fields.module.css'
 
 export { ImagesField, useImageSize } from './ImagesField'
+export { VideoDropField } from './VideoDropField'
 
 /*
  * The field kit.

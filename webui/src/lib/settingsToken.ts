@@ -128,7 +128,7 @@ export function tokenData(
   const kept: Record<string, unknown> = {}
   for (const field of schema.fields) {
     if (field.record === false) continue
-    if (field.type === 'image' || field.type === 'images') continue
+    if (field.type === 'image' || field.type === 'images' || field.type === 'video') continue
     const value = values[field.name]
     if (value === undefined || value === null) continue
     kept[field.name] = value
