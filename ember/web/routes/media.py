@@ -306,13 +306,15 @@ def register(api: APIRouter) -> None:
 
     @api.post("/stitch", dependencies=gallery_only)
     def stitch_start(body: dict = Body(default={})):
-        """Join videos into one: `{"ids": [...]}`, in the order wanted.
+        """Join videos into one: `{"ids": [...]}`, in the order wanted,
+        with an optional `"trims"`: one per id, null or
+        `{"start": s, "end": s|null}`. One trimmed id alone is a trim.
 
         Returns at once; the stitch runs in the background (stitch.py), and
         GET /stitch says how it is going. 400 for a request that cannot be
         stitched, 409 while another one runs."""
         try:
-            return stitch.start(body.get("ids"))
+            return stitch.start(body.get("ids"), body.get("trims"))
         except stitch.StitchError as exc:
             raise HTTPException(400, str(exc))
         except RuntimeError as exc:

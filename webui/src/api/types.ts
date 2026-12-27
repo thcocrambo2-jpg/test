@@ -341,6 +341,12 @@ export interface Session {
   features: string[]
 }
 
+/** ✂️ One clip's trim, in seconds; `end` null keeps it to the end. */
+export interface StitchTrim {
+  start: number
+  end: number | null
+}
+
 /** 🎞️ Stitch: videos joined, in order, into one (ember/web/stitch.py). */
 export interface StitchStatus {
   status: 'idle' | 'running' | 'done' | 'failed' | 'cancelled'
@@ -350,6 +356,8 @@ export interface StitchStatus {
   /** 0–1. */
   progress?: number
   clips?: number
+  /** How many of the clips were trimmed. */
+  trimmed?: number
   /** The new video's path id, once done. */
   output?: string | null
   error?: string | null
@@ -791,8 +799,9 @@ export interface ApiClient {
   recoverFaceLora(request: FaceLoraRecover): Promise<void>
   // ── 🎞️ Stitch ──
   getStitch(): Promise<StitchStatus>
-  /** `ids` in the order to join them; returns at once, the stitch runs on. */
-  startStitch(ids: string[]): Promise<StitchStatus>
+  /** `ids` in the order to join them, `trims` beside them (null = whole
+   * clip); returns at once, the stitch runs on. One trimmed id is a trim. */
+  startStitch(ids: string[], trims?: (StitchTrim | null)[]): Promise<StitchStatus>
   cancelStitch(): Promise<StitchStatus>
   // ── 📤 Pic drop (admin licences only) ──
   getPicdrop(): Promise<PicdropStatus>

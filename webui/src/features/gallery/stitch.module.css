@@ -23,15 +23,18 @@
   overflow-y: auto;
 }
 
+.item {
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-panel);
+  cursor: grab;
+}
+
 .row {
   display: flex;
   align-items: center;
   gap: var(--s-2);
   padding: var(--s-1) var(--s-2);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  background: var(--c-panel);
-  cursor: grab;
 }
 
 .rowOver {
@@ -82,4 +85,66 @@
   display: flex;
   gap: var(--s-2);
   justify-content: flex-end;
+}
+
+/* ✂️ Trim */
+
+.cut {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--c-accent);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-2);
+  border-top: 1px solid var(--c-border);
+  cursor: default;
+}
+
+.player {
+  width: 100%;
+  max-height: 260px;
+  border-radius: var(--r-sm);
+  background: #000;
+}
+
+.trimRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-size: var(--t-xs);
+  color: var(--c-text-muted);
+}
+
+.number {
+  width: 6em;
+  padding: 2px var(--s-1);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-bg-sunken);
+  color: var(--c-text);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+}
+
+.kept {
+  flex: 1;
+  min-width: 12em;
+  font-size: var(--t-xs);
+  color: var(--c-text-muted);
+}
+
+.keptBad {
+  color: var(--c-error);
 }

@@ -1,7 +1,8 @@
 # Stitch
 
 Join videos from the Gallery, in an order you choose, into one new video
-with hard cuts.
+with hard cuts. Any clip can be trimmed first, and a single video can be
+trimmed on its own.
 
 ## Using it
 
@@ -10,18 +11,34 @@ with hard cuts.
 2. Press **🎞️ Stitch** in the selection bar.
 3. Put the clips in order: drag a row, or use ↑ and ↓. **✕** leaves one
    out.
-4. Press **Stitch N videos**. A progress bar follows it. The panel can be
+4. To trim a clip, press its **✂️** (see below).
+5. Press **Stitch N videos**. A progress bar follows it. The panel can be
    closed; the stitch keeps going.
 
 The new video appears in the Gallery as `stitched/stitch_<when>.mp4`, like
 any other output: download it, like it, delete it.
 
-Limits: 2 to 30 clips, and one stitch at a time. Starting a second one while
+Limits: 2 to 30 clips (or 1, trimmed), and one stitch at a time. Starting a second one while
 the first runs is refused until it finishes or is cancelled.
+
+## Trimming
+
+**✂️** on a clip opens a player under it, with a **Start** and an **End**
+in seconds. Type them, or play to a spot and press **⇤ Start here** or
+**End here ⇥**. **▶ Play the kept part** loops just what will be kept, and
+**Reset** keeps the whole clip again. A trimmed row shows its range.
+
+With one video ticked, the selection bar shows **✂️ Trim** instead. The
+panel opens on that clip's trim, and **Save trimmed copy** writes
+`stitched/trim_<when>.mp4`. The original is never changed.
+
+A trimmed clip is always re-encoded, so the cut lands on the exact frame.
+A copy can only cut on a keyframe, up to a second or two away. A trim must
+keep at least 0.1 s, and an end past the clip's end means the end.
 
 ## Copy or re-encode
 
-- **Copy**: when every clip has the same streams (codec, size, frame rate,
+- **Copy**: when nothing is trimmed and every clip has the same streams (codec, size, frame rate,
   pixel format, and the same audio or none), the clips are joined without
   re-encoding. That takes seconds and loses nothing. Clips from one model at
   one setting are the usual case.
@@ -49,7 +66,7 @@ for it, and Pic drop shows it only when it is liked.
 | Piece | Where |
 | --- | --- |
 | Probing, copy or encode, the job | `ember/web/stitch.py` |
-| API: `GET /stitch`, `POST /stitch`, `POST /stitch/cancel` | `ember/web/routes/media.py`, gated on the Gallery feature |
+| API: `GET /stitch`, `POST /stitch` (`ids`, optional `trims`), `POST /stitch/cancel` | `ember/web/routes/media.py`, gated on the Gallery feature |
 | The panel | `webui/src/features/gallery/StitchPanel.tsx` |
 | The selection bar button | `webui/src/features/gallery/Gallery.tsx` |
 

@@ -1,6 +1,8 @@
 """Stitch: join Gallery videos, in a chosen order, into one new video.
 
-Hard cuts only, at most MAX_CLIPS clips, one stitch at a time. It runs
+Hard cuts only, at most MAX_CLIPS clips, one stitch at a time. Each clip
+can be trimmed to a start and an end first, and one trimmed clip on its
+own is a trim: a shorter copy, with the original left as it was. It runs
 ffmpeg on the CPU in a thread of its own, so the GPU, ComfyUI and the
 generation queue never see it and renders carry on while it works.
 
@@ -11,11 +13,15 @@ pixel format, and the same audio or none), ffmpeg's concat demuxer joins
 them without re-encoding: seconds, and no loss. Clips from one model at
 one setting are the usual case, and they match.
 
+A trimmed clip is never copied: the copy can only cut on a keyframe, up
+to a second or two from where the cut was asked for.
+
 **Encode.** Anything else — MiniMax beside Wan, two sizes, sound on some
 and not others — is re-encoded. Every clip is fitted inside the first
 clip's frame (letterboxed, not stretched) at its frame rate, and a clip
 with no sound gets silence for its length when any of the others has
-some. A copy that ffmpeg refuses falls back to this too.
+some. A copy that ffmpeg refuses falls back to this too. A trim is an
+input seek (`-ss`/`-t` before `-i`), which is frame-exact when encoding.
 
 The result
 ----------
@@ -44,6 +50,8 @@ from ember.web import gallery_index
 
 MAX_CLIPS = 30
 MIN_CLIPS = 2
+# The shortest piece of a clip a trim may keep, in seconds.
+MIN_LENGTH = 0.1
 FOLDER = "stitched"
 
 # CPU threads for an encode. Renders also use the CPU (decoding, saving,
@@ -102,10 +110,11 @@ def probe(path: Path) -> dict:
     }
 
 
-def can_copy(infos: list[dict], paths: list[Path]) -> bool:
+def can_copy(infos: list[dict], paths: list[Path], cuts=None) -> bool:
     """Whether the concat demuxer can join these without re-encoding."""
     first = infos[0]
-    return (all(p.suffix.lower() == ".mp4" for p in paths)
+    return (not any(cuts or ())
+            and all(p.suffix.lower() == ".mp4" for p in paths)
             and all(i["video"] == first["video"] and i["audio"] == first["audio"]
                     for i in infos))
 
@@ -125,14 +134,24 @@ def copy_command(list_file: Path, out: Path) -> list[str]:
             "-f", "mp4", str(out)]
 
 
-def encode_command(paths: list[Path], infos: list[dict], out: Path) -> list[str]:
+def encode_command(paths: list[Path], infos: list[dict], out: Path,
+                   cuts=None) -> list[str]:
+    """`cuts`, beside `paths`: None for the whole clip, or (start, end)
+    in seconds, end None for "to the end"."""
+    cuts = cuts or [None] * len(paths)
     width = _even(infos[0]["width"] or 1280)
     height = _even(infos[0]["height"] or 720)
     fps = infos[0]["fps"]
     sound = any(i["audio"] for i in infos)
     cmd = [_tool("ffmpeg") or "ffmpeg", "-v", "error", "-nostdin", "-y",
            "-progress", "pipe:1", "-nostats"]
-    for path in paths:
+    for path, cut in zip(paths, cuts):
+        if cut is not None:
+            begin, end = cut
+            if begin > 0:
+                cmd += ["-ss", "%.3f" % begin]
+            if end is not None:
+                cmd += ["-t", "%.3f" % (end - begin)]
         cmd += ["-i", str(path)]
     parts, links = [], []
     for n, info in enumerate(infos):
@@ -148,7 +167,7 @@ def encode_command(paths: list[Path], infos: list[dict], out: Path) -> list[str]
             else:
                 parts.append("anullsrc=r=48000:cl=stereo,atrim=duration=%.3f,"
                              "aformat=sample_fmts=fltp[a%d]"
-                             % (max(info["duration"], 0.04), n))
+                             % (max(_length(info, cuts[n]), 0.04), n))
             links.append("[a%d]" % n)
     parts.append("%sconcat=n=%d:v=1:a=%d[v]%s"
                  % ("".join(links), len(paths), 1 if sound else 0,
@@ -163,12 +182,39 @@ def encode_command(paths: list[Path], infos: list[dict], out: Path) -> list[str]
     return cmd
 
 
+def _length(info: dict, cut) -> float:
+    """How long a clip is once cut."""
+    if cut is None:
+        return info["duration"]
+    begin, end = cut
+    return (info["duration"] if end is None else end) - begin
+
+
+def fit_cuts(infos: list[dict], paths: list[Path], cuts) -> list:
+    """The cuts, checked against the clips' real lengths: an end past the
+    end is the end, and a cut of the whole clip is no cut. Raises
+    StitchError for one that leaves less than MIN_LENGTH."""
+    fitted = []
+    for info, path, cut in zip(infos, paths, cuts):
+        if cut is not None:
+            begin, end = cut
+            duration = info["duration"]
+            if duration > 0 and (end is None or end > duration):
+                end = None
+            if (end if end is not None else duration) - begin < MIN_LENGTH:
+                raise StitchError("The trim of %s leaves less than %.1f s."
+                                  % (path.name, MIN_LENGTH))
+            cut = None if begin <= 0 and end is None else (begin, end)
+        fitted.append(cut)
+    return fitted
+
+
 # ── running one ───────────────────────────────────────────────────────
 
 def _public(job: dict | None) -> dict:
     if job is None:
         return {"status": "idle"}
-    return {k: job[k] for k in ("id", "status", "mode", "progress", "clips",
+    return {k: job[k] for k in ("id", "status", "mode", "progress", "clips", "trimmed",
                                 "output", "error", "startedAt", "finishedAt")}
 
 
@@ -177,11 +223,45 @@ def status() -> dict:
         return _public(_job)
 
 
-def _resolve(ids) -> list[Path]:
+def _number(value, what: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        raise StitchError("A trim's %s must be a number of seconds." % what)
+    if value < 0:
+        raise StitchError("A trim's %s cannot be before the start." % what)
+    return float(value)
+
+
+def _cuts(trims, count: int) -> list:
+    """`trims` from the request, beside the ids: each null, or
+    {"start": s, "end": s or null}. A list of None or (start, end)."""
+    if trims is None:
+        return [None] * count
+    if not isinstance(trims, list) or len(trims) != count:
+        raise StitchError("Send `trims` with one entry per id, or not at all.")
+    cuts = []
+    for trim in trims:
+        if trim is None:
+            cuts.append(None)
+            continue
+        if not isinstance(trim, dict):
+            raise StitchError("A trim is {\"start\": s, \"end\": s} or null.")
+        begin = _number(trim.get("start") or 0, "start")
+        end = trim.get("end")
+        end = None if end is None else _number(end, "end")
+        if end is not None and end - begin < MIN_LENGTH:
+            raise StitchError("A trim's end must be at least %.1f s after its start."
+                              % MIN_LENGTH)
+        cuts.append(None if begin == 0 and end is None else (begin, end))
+    return cuts
+
+
+def _resolve(ids, trims=None) -> tuple[list[Path], list]:
     if not isinstance(ids, list):
         raise StitchError("Send an `ids` array, in the order to join them.")
-    if len(ids) < MIN_CLIPS:
-        raise StitchError("Pick at least %d videos." % MIN_CLIPS)
+    cuts = _cuts(trims, len(ids))
+    # One clip is enough when it is trimmed: that is a trim, not a join.
+    if len(ids) < MIN_CLIPS and not (len(ids) == 1 and cuts[0] is not None):
+        raise StitchError("Pick at least %d videos, or trim one." % MIN_CLIPS)
     if len(ids) > MAX_CLIPS:
         raise StitchError("At most %d videos in one stitch." % MAX_CLIPS)
     paths = []
@@ -197,26 +277,29 @@ def _resolve(ids) -> list[Path]:
         if not gallery_index.settled(path):
             raise StitchError("%s is still being written." % path.name)
         paths.append(path)
-    return paths
+    return paths, cuts
 
 
-def start(ids) -> dict:
-    """Start a stitch of `ids` (gallery path ids, in order); its status.
+def start(ids, trims=None) -> dict:
+    """Start a stitch of `ids` (gallery path ids, in order), each cut as
+    `trims` says (see _cuts); its status.
 
     Raises StitchError for a request that cannot run, and RuntimeError
     when one is already running or ffmpeg is missing."""
     global _job
-    paths = _resolve(ids)
+    paths, cuts = _resolve(ids, trims)
     if _tool("ffmpeg") is None or _tool("ffprobe") is None:
         raise RuntimeError("ffmpeg is not installed on this machine.")
     with _LOCK:
         if _job is not None and _job["status"] == "running":
             raise RuntimeError("A stitch is already running. Wait for it, or cancel it.")
         _job = {"id": uuid.uuid4().hex[:12], "status": "running", "mode": None,
-                "progress": 0.0, "clips": len(paths), "output": None, "error": None,
+                "progress": 0.0, "clips": len(paths),
+                "trimmed": sum(c is not None for c in cuts),
+                "output": None, "error": None,
                 "startedAt": time.time(), "finishedAt": None, "cancel": False}
         job = _job
-    threading.Thread(target=_run, args=(job, paths), name="stitch",
+    threading.Thread(target=_run, args=(job, paths, cuts), name="stitch",
                      daemon=True).start()
     return _public(job)
 
@@ -261,23 +344,25 @@ def _ffmpeg(job: dict, cmd: list[str], total: float) -> tuple[int, str]:
     return proc.returncode, "".join(err_lines).strip()[-600:]
 
 
-def _run(job: dict, paths: list[Path]) -> None:
+def _run(job: dict, paths: list[Path], cuts=None) -> None:
     folder = Path(OUTPUT_DIR) / FOLDER
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    final = folder / ("stitch_%s_%s.mp4" % (stamp, job["id"][:4]))
+    kind = "trim" if len(paths) == 1 else "stitch"
+    final = folder / ("%s_%s_%s.mp4" % (kind, stamp, job["id"][:4]))
     part = folder / (".%s.part" % final.name)
     list_file = folder / (".%s.txt" % final.name)
     try:
         folder.mkdir(parents=True, exist_ok=True)
         infos = [probe(p) for p in paths]
-        total = sum(i["duration"] for i in infos)
+        cuts = fit_cuts(infos, paths, cuts or [None] * len(paths))
+        total = sum(_length(i, c) for i, c in zip(infos, cuts))
         tries = []
-        if can_copy(infos, paths):
+        if can_copy(infos, paths, cuts):
             list_file.write_text("".join(
                 "file '%s'\n" % str(p).replace("'", "'\\''") for p in paths),
                 encoding="utf-8")
             tries.append(("copy", copy_command(list_file, part)))
-        tries.append(("encode", encode_command(paths, infos, part)))
+        tries.append(("encode", encode_command(paths, infos, part, cuts)))
         code, err = 1, ""
         for mode, cmd in tries:
             with _LOCK:
@@ -298,6 +383,8 @@ def _run(job: dict, paths: list[Path]) -> None:
         key = gallery_index.key_for(final)
         log.info("Stitch: %d clip(s) → %s (%s)", len(paths), key, job["mode"])
         _finish(job, status="done", progress=1.0, output=key)
+    except StitchError as exc:
+        _finish(job, status="failed", error=str(exc))
     except Exception as exc:                       # noqa: BLE001 — reported, not raised
         log.warning("Stitch failed: %s", exc)
         _finish(job, status="failed", error=str(exc))

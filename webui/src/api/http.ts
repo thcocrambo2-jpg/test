@@ -11,6 +11,7 @@ import type {
   FaceLoraState,
   PicdropStatus,
   StitchStatus,
+  StitchTrim,
   GalleryPage,
   PresetList,
   PromptPage,
@@ -452,8 +453,8 @@ export const httpClient: ApiClient = {
   getStitch() {
     return get<StitchStatus>('/stitch')
   },
-  startStitch(ids: string[]) {
-    return send<StitchStatus>('/stitch', { ids })
+  startStitch(ids: string[], trims?: (StitchTrim | null)[]) {
+    return send<StitchStatus>('/stitch', trims ? { ids, trims } : { ids })
   },
   cancelStitch() {
     return send<StitchStatus>('/stitch/cancel')

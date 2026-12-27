@@ -504,7 +504,7 @@ export function Gallery() {
               >
                 <DownloadIcon /> Download
               </Button>
-              {selectedVideos.length >= 2 && (
+              {selectedVideos.length >= 1 && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -513,10 +513,12 @@ export function Gallery() {
                   title={
                     selectedVideos.length > MAX_STITCH
                       ? `At most ${MAX_STITCH} videos in one stitch`
-                      : `Join these ${selectedVideos.length} videos into one`
+                      : selectedVideos.length === 1
+                        ? 'Trim this video into a shorter copy'
+                        : `Trim and join these ${selectedVideos.length} videos into one`
                   }
                 >
-                  🎞️ Stitch
+                  {selectedVideos.length === 1 ? '✂️ Trim' : '🎞️ Stitch'}
                 </Button>
               )}
               <Button
