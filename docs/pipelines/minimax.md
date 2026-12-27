@@ -257,9 +257,28 @@ workflow writes that shape with an LLM in its Reference Pack node:
 `subject_definitions`, a summary, `retention_analysis` per subject, then
 the shots and sound.
 
-Not yet offered: the node's reference videos (three, with their
-soundtracks) and standalone reference audio (three). Not yet checked: a
-GPU render. Both golden graphs pass the pinned ComfyUI's prompt validator
+**Reference video.** One optional video beside the pictures, `<Video 1>` in
+the prompt: say what to take from it, such as the walk or the camera move. At
+least one picture is still needed. With **Use the video's sound** on (it starts
+off), its sound goes in too, as `<Audio 1>`; a video with no sound says so in
+the status line and runs without.
+
+[`ember/generation/ref_video.py`](../../ember/generation/ref_video.py)
+converts it on the worker before the upload to ComfyUI, with `ffmpeg`: 24 fps,
+which the node assumes; picture and sound cut to the clip's length, since the
+node trims only the picture; and scaled down, never up, to the clip's pixel
+area, because Reference size does not reach videos and every reference frame
+rides through every step. The graph gains `LoadVideo` and `GetVideoComponents`
+on `ref_videos.ref_video_0` and `ref_video_audios.ref_video_audio_0`. With no
+video it gains nothing and is the graph it always was.
+
+Uploads stop at 64 MB, and MP4, MOV, WebM, MKV and AVI are read. The video is
+never kept: no preset, recipe or settings token carries it. Without `ffmpeg`
+and `ffprobe` on `PATH`, only a run with a video is refused.
+
+Not yet offered: the node's second and third videos, a video with no picture,
+and standalone reference audio (three). Not yet checked: a
+GPU render. Both picture-only golden graphs pass the pinned ComfyUI's prompt validator
 with zero-byte weights.
 
 ## Auto prompt

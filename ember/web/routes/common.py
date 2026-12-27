@@ -22,6 +22,7 @@ from ember.web import gallery_index
 from ember.web import likes
 from ember.generation import queue as jobqueue
 from ember.generation import recipes
+from ember.generation import ref_video
 from ember.generation import sources
 from ember.web import tabschema
 from ember.settings import TEMP_DIR, UI_REQUIRE_TOKEN
@@ -155,7 +156,7 @@ def _upload_path(upload_id: str) -> Path:
     path = UPLOADS / upload_id
     if not path.is_file():
         raise HTTPException(
-            400, "That upload has expired — choose the image again."
+            400, "That upload has expired — choose the file again."
         )
     return path
 
@@ -181,9 +182,10 @@ def _resolve_uploads(schema, raw: dict) -> dict:
     closing the page, after pressing Generate must not reach a job already
     in the line.
 
-    Only `image` and `images` fields need it; each upload id becomes a PIL
-    image. An `images` field sends a list of ids and gets a list of images
-    back, in the same order. Its count is checked here as well as by
+    Only `image`, `images` and `video` fields need it; each picture's
+    upload id becomes a PIL image, and a video's a RefVideo. An `images`
+    field sends a list of ids and gets a list of images back, in the same
+    order. Its count is checked here as well as by
     Field.coerce, so a list longer than the field takes is refused before
     a single file is opened.
     """
@@ -194,7 +196,24 @@ def _resolve_uploads(schema, raw: dict) -> dict:
             values[field.name] = _pil(value) if value else None
         elif field.kind == "images":
             values[field.name] = _pils(field, value)
+        elif field.kind == "video":
+            values[field.name] = _video(field, value)
     return values
+
+
+def _video(field, value):
+    """A `video` field's upload id -> a RefVideo, or None for no video.
+
+    Raises tabschema.Invalid (422) for a file that is not a video.
+    """
+    if not value:
+        return None
+    if not isinstance(value, str):
+        raise tabschema.Invalid(field.name, "expected an upload id")
+    try:
+        return ref_video.load(_upload_path(value))
+    except ref_video.VideoError as exc:
+        raise tabschema.Invalid(field.name, str(exc))
 
 
 def _pils(field, value) -> list:

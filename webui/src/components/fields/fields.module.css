@@ -384,7 +384,8 @@
   line-height: 0;
 }
 
-.dropPreview img {
+.dropPreview img,
+.dropPreview video {
   width: 100%;
   max-height: 320px;
   object-fit: contain;
@@ -407,6 +408,28 @@
 .dropPreview:hover .dropBar,
 .dropPreview:focus-within .dropBar {
   opacity: 1;
+}
+
+/* Under a video rather than over it, where the player's own controls are. */
+.videoBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  line-height: var(--lh-normal);
+}
+
+.videoMeta {
+  font-size: var(--t-2xs);
+  font-family: var(--font-mono);
+  color: var(--c-text-muted);
+}
+
+/* The compact drop zone: an optional input, so not the size of the main one. */
+.dropSmall {
+  min-height: 96px;
+  padding: var(--s-4);
 }
 
 .dropMeta {

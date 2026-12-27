@@ -283,6 +283,16 @@ MINIMAX_R2V_SCHEMA = TabSchema(
         *_recipe_fields(handlers.MINIMAX_R2V, turbo=False),
         _batch_field(hi=10),
         *_preset_save_fields(),
+        # Neither is in a preset: the video is an input, and whether its
+        # sound is wanted depends on the video.
+        Field("video", "Reference video (optional)", "video", None,
+              group="references", column="right",
+              hint="Name it in the prompt as <Video 1> and say what to take "
+                   "from it. Cut to the clip's length. Slower than pictures "
+                   "alone."),
+        Field("video_sound", "Use the video's sound", "bool", False,
+              group="references", column="right",
+              hint="Name it in the prompt as <Audio 1>."),
         Field("lora_slots", "LoRA stack", "repeat",
               repeat=_blank_lora_tail(handlers.MINIMAX_R2V)),
     ),

@@ -110,7 +110,7 @@ matched by `id` — never by `name`, which is only its label.
 ## Field types
 
 A `Field`'s `kind` picks the control: `text`, `textarea`, `number`,
-`slider`, `select`, `radio`, `bool`, `image` and `images`. The last two
+`slider`, `select`, `radio`, `bool`, `image`, `images` and `video`. `image` and `images`
 are the ones whose values are files, and every layer that handles one
 handles both:
 
@@ -121,6 +121,10 @@ handles both:
 | the route (`_resolve_uploads`) | a PIL image | a list of PIL images; more than `hi`, a list that is not ids, or a file PIL cannot open is a 422 naming the field |
 | the handler | one positional argument | one positional argument, the list |
 | the recipe | the kept source's name | the list of kept names |
+
+A `video` field takes one upload id too and hands the handler a `RefVideo`
+(the file's bytes, checked with `ffprobe` at submit). It is never recorded,
+restored or put in a token. MiniMax R2V has the only one.
 
 An `images` field carries its limit as `hi` (`max` on the wire). With `lo`
 set as well, `GenerateTab` keeps the submit button disabled until the

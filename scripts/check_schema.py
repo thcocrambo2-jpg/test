@@ -78,6 +78,7 @@ KIND_TO_GRADIO = {
     # No Gradio form ever had one; Gallery is Gradio's multi-image input,
     # and the name the baseline records for it.
     "images": "Gallery",
+    "video": "Video",
 }
 
 # Attributes the baseline records that a schema field can be compared on.

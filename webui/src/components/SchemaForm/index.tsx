@@ -10,6 +10,7 @@ import {
   SliderField,
   TextAreaField,
   TextField,
+  VideoDropField,
 } from '@/components/fields'
 import { SeedRow } from '@/components/SeedRow'
 import { LoraStack } from '@/components/LoraStack'
@@ -327,6 +328,16 @@ function FieldRenderer({
           max={field.max}
           library={field.library}
           value={Array.isArray(value) ? (value as File[]) : []}
+          onChange={set}
+        />
+      )
+    case 'video':
+      return (
+        <VideoDropField
+          label={field.label}
+          hint={hint}
+          wide
+          value={(value as File | null) ?? null}
           onChange={set}
         />
       )

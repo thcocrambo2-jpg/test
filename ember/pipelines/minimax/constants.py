@@ -133,8 +133,11 @@ MINIMAX_R2V_BUILTIN_MODEL = {
     "turbo_strength": 0,
 }
 # The node's limit: ref_images is an Autogrow of ref_image_0..ref_image_8.
-# Videos and audio clips (three of each) are not offered yet.
+# It also takes three videos and three audio clips. The tab offers one
+# video, with its sound or without; standalone audio is not offered yet.
 MINIMAX_R2V_MAX_REFERENCES = 9
+# The fewest frames the node accepts from a reference video.
+MINIMAX_R2V_MIN_VIDEO_FRAMES = 5
 MINIMAX_R2V_NODE = "MiniMaxH3ReferenceToVideo"
 # The node's ref_image_size. "match" scales each reference (down only) to
 # the clip's pixel area, "max" to a 2048 short edge — the reference

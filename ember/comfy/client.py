@@ -178,9 +178,20 @@ class ComfyClient:
         Returns the name (with subfolder, if any) that LoadImage
         nodes must use to reference the file.
         """
+        return self._upload(data, name, "image/png")
+
+    def upload_video(self, data: bytes, name: str) -> str:
+        """Upload MP4 bytes to the input folder, for a LoadVideo node.
+
+        The same endpoint: /upload/image stores whatever file it is sent,
+        and is what ComfyUI's own LoadVideo uploads through.
+        """
+        return self._upload(data, name, "video/mp4")
+
+    def _upload(self, data: bytes, name: str, mime: str) -> str:
         resp = requests.post(
             self.base + "/upload/image",
-            files={"image": (name, data, "image/png")},
+            files={"image": (name, data, mime)},
             data={"overwrite": "true"},
             timeout=120,
         )

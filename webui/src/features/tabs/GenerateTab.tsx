@@ -233,7 +233,7 @@ export function GenerateTab({ schema }: { schema: TabSchema }) {
     setValues((previous) => {
       const next = { ...defaults, ...handed }
       for (const field of schema.fields) {
-        if (field.type !== 'image' && field.type !== 'images') continue
+        if (field.type !== 'image' && field.type !== 'images' && field.type !== 'video') continue
         if (field.name in handed || previous[field.name] == null) continue
         next[field.name] = previous[field.name]
       }

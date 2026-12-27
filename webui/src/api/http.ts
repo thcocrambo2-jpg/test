@@ -132,7 +132,7 @@ async function upload(blob: Blob, name: string): Promise<string> {
 /** Replace every blob in a submission with the id of its upload.
  *
  *  Driven off the schema rather than off the shape of each value: `field.type`
- *  already says which controls are images. */
+ *  already says which controls are files. */
 async function resolveUploads(
   schema: TabSchema,
   values: SubmitValues,
@@ -140,7 +140,7 @@ async function resolveUploads(
   const out: Record<string, unknown> = { ...values }
   for (const field of schema.fields) {
     const value = values[field.name]
-    if (field.type === 'image') {
+    if (field.type === 'image' || field.type === 'video') {
       out[field.name] = value instanceof Blob ? await upload(value, field.name) : null
     } else if (field.type === 'images') {
       // One upload each, in order: the list of ids is the order the handler
