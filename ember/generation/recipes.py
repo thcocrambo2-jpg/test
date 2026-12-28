@@ -296,6 +296,40 @@ def for_path(path) -> dict | None:
         return _load().get(key)
 
 
+def get(key: str) -> dict | None:
+    """The recipe filed under an OUTPUT_DIR-relative key, or None.
+
+    `for_path` without the resolve(): the gallery's prompt search asks this
+    once per file in the listing, and the listing's own keys
+    (`gallery_index._rel_key`) are already spelled this way.
+    """
+    with _LOCK:
+        return _load().get(key)
+
+
+def source_use_counts() -> dict[str, int]:
+    """{kept source name: how many generated files' recipes name it}.
+
+    One pass over the store, for the Gallery's Uploads section, which
+    shows the count beside every upload so you can tell what deleting one
+    would take away from "Load these settings". Looked for the way
+    `keys_using` looks: in every field value, lists included.
+    """
+    with _LOCK:
+        rows = list(_load().values())
+    counts: dict[str, int] = {}
+    for row in rows:
+        named = set()
+        for field in row.get("fields") or []:
+            if not (isinstance(field, (list, tuple)) and len(field) > 1):
+                continue
+            values = field[1] if isinstance(field[1], list) else [field[1]]
+            named.update(value for value in values if isinstance(value, str))
+        for name in named:
+            counts[name] = counts.get(name, 0) + 1
+    return counts
+
+
 def keys_using(names) -> set[str]:
     """The keys of every generated file whose recipe names one of `names`.
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { MediaKind, ModelRow, TabSchema } from './types'
+import type { GalleryOrder, MediaKind, ModelRow, TabSchema } from './types'
 import { useQueue } from '@/store/queue'
 
 /** Server state. The schema, session, catalogue and showcase are all
@@ -94,6 +94,50 @@ export function useGallery(cursor: string | null, kind?: MediaKind, liked = fals
   return useQuery({
     queryKey: ['gallery', kind ?? 'all', liked ? 'liked' : 'any', cursor],
     queryFn: () => api.getGallery(cursor, kind, liked),
+    staleTime: 30_000,
+  })
+}
+
+/** The Gallery's grid: every page loaded so far, for infinite scroll.
+ *
+ *  Under `['gallery', kind, liked, ...]` like `useGallery`, so a delete or
+ *  a new file invalidates both, and so the Favourites predicate in the
+ *  Gallery's `like()` (`queryKey[2] === 'liked'`) still finds it. The data
+ *  is `{ pages, pageParams }` rather than one page: anything that patches
+ *  every cached `['gallery']` entry has to handle both shapes. */
+/** The grid's query key, for anything that has to reset exactly that one. */
+export function galleryFeedKey(
+  kind: MediaKind | undefined,
+  liked: boolean,
+  q: string,
+  order: GalleryOrder,
+) {
+  return ['gallery', kind ?? 'all', liked ? 'liked' : 'any', 'feed', order, q] as const
+}
+
+export function useGalleryFeed(
+  kind: MediaKind | undefined,
+  liked: boolean,
+  q: string,
+  order: GalleryOrder,
+) {
+  return useInfiniteQuery({
+    queryKey: galleryFeedKey(kind, liked, q, order),
+    queryFn: ({ pageParam }) => api.getGallery(pageParam, kind, liked, { q, order }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    staleTime: 30_000,
+    // Typing in the search box swaps the listing. Keeping the last one up
+    // until the next arrives stops the grid blanking on every key.
+    placeholderData: (previous) => previous,
+  })
+}
+
+/** Every upload still kept, for the Gallery's Uploads section. */
+export function useUploads() {
+  return useQuery({
+    queryKey: ['uploads'],
+    queryFn: () => api.getAllUploads(),
     staleTime: 30_000,
   })
 }

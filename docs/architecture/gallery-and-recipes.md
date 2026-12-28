@@ -12,11 +12,33 @@ The Gallery is **a reflowing masonry of tiles, plus a lightbox over it**.
   widths and a floor of 1 / 2 / 3 columns. "How many at once" is a
   preference, not a constant, so it reflows at every width down to a
   phone.
+- **Infinite scroll.** The grid loads 50 at a time and asks for the next
+  page as its end comes within ~1500px of the screen. The lightbox asks
+  too, once it is within 5 files of the end of what is loaded, so arrowing
+  on never runs out. Pages are run together and deduplicated by id: the
+  cursor is an offset, so a file arriving between two page loads would
+  otherwise appear twice.
 - **The filter** — All / Images / Videos — narrows the listing on the
-  server (`GET /api/v1/gallery?kind=image|video`), not the page in hand:
+  server (`GET /api/v1/gallery?kind=image|video`), not what is loaded:
   the cursor is an offset into the listing, so hiding clips from a loaded
-  page would leave gaps that Older skips past. Changing it starts the
+  page would leave gaps the next page skips past. Changing it starts the
   listing from the top.
+- **Search** (`?q=`) keeps files whose prompt or path holds the text, case
+  ignored, and **↓ Newest / ↑ Oldest** (`?order=oldest`) turns the
+  listing round. Both apply on the server before paging, for the same
+  reason as the filter.
+- **New files** appear at once while you are at the top of the grid with
+  nothing selected. Scrolled down, or with a selection, they are held and
+  offered as an "N new files" button, which scrolls back to the top.
+- **Uploads.** A second section, beside Generated, lists every picture you
+  gave a run from your own disk or clipboard (`GET /api/v1/sources/all`),
+  with its size and how many generated files' recipes name it. They can be
+  viewed, downloaded and deleted (`POST /api/v1/sources/delete`
+  `{names}`). Deleting removes the kept file and its thumbnail and takes
+  it off the Recent uploads strip; outputs made from it stay, but **Load
+  these settings** on them comes back without the start image. Only names
+  on the uploads list can be deleted this way — a gallery picture fed back
+  in, or a pose, is kept in the same folder but is not the user's upload.
 - **The lightbox** is the picture, large, over a dimmed page. **Left** and
   **Right** walk the list, **Esc** closes it, and a filmstrip scrolls the
   active thumbnail into view. Walking past the loaded page pulls the next
@@ -43,9 +65,9 @@ The Gallery is **a reflowing masonry of tiles, plus a lightbox over it**.
   once and only marks the Favourites listing stale, so un-hearting a
   picture there does not pull it out from under the finger.
 
-Where you were and how you had it looking — the cursor, the filter and the density —
+How you had it looking — the section, filter, search, order and density —
 live in per-tab state, because the page unmounts the instant you glance at
-a generate tab and paging to the fourth screen is work. The lightbox
+a generate tab. The lightbox
 deliberately is not among them: arriving on a page to find a full-screen
 viewer already open is a jump-scare.
 

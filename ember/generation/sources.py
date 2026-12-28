@@ -238,6 +238,46 @@ def recent_uploads(limit: int) -> list[tuple[str, float]]:
             if (SOURCES_DIR / name).is_file()][:limit]
 
 
+def all_uploads() -> list[tuple[str, float]]:
+    """Every one of the user's own uploads still kept, newest first."""
+    with _LOCK:
+        data = _read_uploads()
+    rows = sorted(data.items(), key=lambda row: row[1], reverse=True)
+    return [(name, at) for name, at in rows if (SOURCES_DIR / name).is_file()]
+
+
+def delete_upload(name) -> bool:
+    """Delete one of the user's own uploads for good: off the Recent
+    uploads list, and the kept file and its thumbnail off the disk.
+
+    Unlike `forget_upload`, the file goes too, even when a recipe still
+    names it. That is what the Gallery's Uploads section asks for. A recipe
+    that names it afterwards loads with an empty drop zone, which is what
+    every recipe did before sources were kept. A later run that uses
+    the same picture again keeps it again, under the same name.
+
+    Only a name on the uploads list can be deleted here. A gallery picture
+    fed back in, or a pose, is kept in the same folder but is not the
+    user's upload to throw away. False when the name is not one, or when
+    the disk said no.
+    """
+    if not _NAME.match(str(name)):
+        return False
+    try:
+        with _LOCK:
+            data = _read_uploads()
+            if name not in data:
+                return False
+            (SOURCES_DIR / name).unlink(missing_ok=True)
+            (THUMBS_DIR / (name + ".webp")).unlink(missing_ok=True)
+            data.pop(name, None)
+            _write_uploads(data)
+        return True
+    except OSError as exc:
+        log.warning("Could not delete the upload %s: %s", name, exc)
+        return False
+
+
 def _prune_uploads() -> None:
     """Drop names whose file a sweep has removed. Best effort."""
     try:

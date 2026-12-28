@@ -21,6 +21,7 @@ import type {
   RandomTab,
   QueueSnapshot,
   RecentUploads,
+  UploadItem,
   Session,
   Showcase,
   StoredRecipe,
@@ -174,16 +175,24 @@ export const httpClient: ApiClient = {
     ),
   getPresets: (tab) => get<PresetList>(`/presets/${encodeURIComponent(tab)}`),
 
-  getGallery: (cursor, kind, liked) => {
+  getGallery: (cursor, kind, liked, extra) => {
     const params = new URLSearchParams()
     if (cursor) params.set('cursor', cursor)
     if (kind) params.set('kind', kind)
     if (liked) params.set('liked', '1')
+    if (extra?.q?.trim()) params.set('q', extra.q.trim())
+    if (extra?.order && extra.order !== 'newest') params.set('order', extra.order)
     const suffix = params.toString()
     return get<GalleryPage>(`/gallery${suffix ? `?${suffix}` : ''}`)
   },
 
   getRecentUploads: () => get<RecentUploads>('/sources'),
+
+  getAllUploads: () => get<{ items: UploadItem[] }>('/sources/all'),
+
+  deleteUploads(names: string[]) {
+    return send<{ deleted: number; failed: string[] }>('/sources/delete', { names })
+  },
 
   async deleteMedia(id: string) {
     await send<void>(`/gallery/${encodePathId(id)}`, undefined, 'DELETE')

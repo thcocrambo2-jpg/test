@@ -23,6 +23,7 @@ import {
   ToolsIcon,
   TrashIcon,
   ZoomInIcon,
+  PlayIcon,
   ZoomOutIcon,
 } from './icons'
 import { TokenMenu } from './TokenMenu'
@@ -76,6 +77,8 @@ export function Lightbox({
   onClose,
   onDelete,
   onLike,
+  onShown,
+  noRecipes = false,
 }: {
   items: MediaItem[]
   index: number
@@ -85,6 +88,12 @@ export function Lightbox({
   /** Heart or un-heart the file on screen. The Gallery's; a tab's own
    *  results do not offer it. */
   onLike?: (item: MediaItem) => void
+  /** Told the index each time a file is on screen, so the Gallery can load
+   *  the next page before the arrows run out of files. */
+  onShown?: (index: number) => void
+  /** The files are not generated ones (the Gallery's Uploads section), so
+   *  nothing that reads a recipe or refines a picture is offered. */
+  noRecipes?: boolean
 }) {
   const item = items[index]
   const stripRef = useRef<HTMLDivElement>(null)
@@ -99,7 +108,7 @@ export function Lightbox({
    * whatever the phone was holding before. */
   const toast = useToast()
   const reuse = useReuse(item)
-  const refine = useRefine(item)
+  const refine = useRefine(noRecipes ? undefined : item)
   const settings = useImageToken(item)
   const [saving, setSaving] = useState(false)
   const still = item !== undefined && item.kind !== 'video'
@@ -115,9 +124,8 @@ export function Lightbox({
     setSaving(true)
     try {
       await saveFile(item.url, fileName(item.id))
-    } catch {
-      /* Nothing to say that the browser's own failed-download row does not
-       * already say, and this dialog has no toast of its own. */
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'That file could not be downloaded')
     } finally {
       setSaving(false)
     }
@@ -164,6 +172,14 @@ export function Lightbox({
       document.body.style.overflow = previous
     }
   }, [index, items.length, onClose, onIndex])
+
+  /* Read through a ref, like the keys above, so a new callback each render
+   * does not count as a new picture. */
+  const shown = useRef(onShown)
+  shown.current = onShown
+  useEffect(() => {
+    shown.current?.(index)
+  }, [index, items.length])
 
   const swipe = useSwipe({
     enabled: !view.zoomed,
@@ -530,9 +546,19 @@ export function Lightbox({
               type="button"
               className={cx(s.thumb, position === index && s.thumbActive)}
               onClick={() => onIndex(position)}
-              aria-label={`Image ${position + 1}`}
+              aria-label={`${entry.kind === 'video' ? 'Video' : 'Image'} ${position + 1}`}
             >
-              <img src={entry.thumbUrl ?? entry.url} alt="" />
+              {/* A clip with no thumbnail has no picture to show here: its
+                  url is the .mp4, which an <img> draws as a broken image.
+                  A mark instead, rather than a <video> per clip — a strip
+                  can hold hundreds once the grid has scrolled a while. */}
+              {entry.kind === 'video' && !entry.thumbUrl ? (
+                <span className={s.thumbVideo}>
+                  <PlayIcon />
+                </span>
+              ) : (
+                <img src={entry.thumbUrl ?? entry.url} alt="" loading="lazy" />
+              )}
             </button>
           ))}
         </div>

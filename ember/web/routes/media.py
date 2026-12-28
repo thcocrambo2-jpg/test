@@ -15,6 +15,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
+from PIL import Image
 
 from ember import features
 from ember.web import gallery_index
@@ -24,7 +25,7 @@ from ember.generation import recipes
 from ember.generation import sources
 from ember.web import tabschema
 from ember.web.routes.common import (
-    require_auth, require_feature, _media_list, _source_url,
+    require_auth, require_feature, _media_list, _recipe_prompt, _source_url,
 )
 
 # The most files one bulk delete may name. A gallery page holds at most
@@ -48,6 +49,20 @@ def _media_type(name: str) -> str:
     if known:
         return known
     return mimetypes.guess_type(name)[0] or "application/octet-stream"
+
+
+def _matches(path: str, needle: str) -> bool:
+    """Whether one listed file's path or prompt holds `needle` (lowercased).
+
+    The recipe is looked up by the listing's own key rather than through
+    `recipes.for_path`, which resolves the path on disk: a search reads
+    every file in the listing, and that is one syscall per file.
+    """
+    key = gallery_index._rel_key(path)
+    if needle in key.lower():
+        return True
+    recipe = recipes.get(key)
+    return bool(recipe) and needle in _recipe_prompt(recipe).lower()
 
 
 def register(api: APIRouter) -> None:
@@ -92,6 +107,64 @@ def register(api: APIRouter) -> None:
                                      time.localtime(at))}
             for name, at in sources.recent_uploads(limit)
         ]}
+
+    @api.get("/sources/all", dependencies=[Depends(require_auth)])
+    def all_sources():
+        """Every one of the user's own uploads still kept, for the Gallery's
+        Uploads section: newest first, with the size and shape of each
+        and how many generated files' recipes name it.
+
+        Registered above `/sources/{name}` so "all" is never taken for a
+        name. It would not match one anyway, since names are hex digests.
+        """
+        uses = recipes.source_use_counts()
+        items = []
+        for name, at in sources.all_uploads():
+            target = sources.path(name)
+            if target is None:
+                continue
+            width = height = 0
+            try:
+                # Header-only, as for the gallery's rows.
+                with Image.open(target) as image:
+                    width, height = image.size
+            except Exception:                    # noqa: BLE001
+                pass
+            try:
+                size = target.stat().st_size
+            except OSError:
+                size = 0
+            items.append({
+                "name": name, "url": _source_url(name),
+                "thumbUrl": _source_url(name) + "/thumb",
+                "usedAt": time.strftime("%Y-%m-%dT%H:%M:%S",
+                                        time.localtime(at)),
+                "width": width, "height": height, "bytes": size,
+                "uses": uses.get(name, 0),
+            })
+        return {"items": items}
+
+    @api.post("/sources/delete", dependencies=[Depends(require_auth)])
+    def delete_sources(body: dict = Body(default={})):
+        """Delete uploads for good: `{"names": [...]}`.
+
+        The same shape as the gallery's bulk delete, and for the same
+        reason: one name that will not go must not take the rest with it.
+        """
+        names = body.get("names")
+        if not isinstance(names, list) or not names:
+            raise HTTPException(400, "Send a `names` array.")
+        if len(names) > MAX_BULK_DELETE:
+            raise HTTPException(
+                400, "That is more than %d files in one request."
+                % MAX_BULK_DELETE)
+        deleted, failed = 0, []
+        for raw in names:
+            if sources.delete_upload(str(raw)):
+                deleted += 1
+            else:
+                failed.append(str(raw))
+        return {"deleted": deleted, "failed": failed}
 
     @api.get("/sources/{name}/thumb", dependencies=[Depends(require_auth)])
     def source_thumb(name: str):
@@ -169,7 +242,9 @@ def register(api: APIRouter) -> None:
     def gallery(cursor: str = Query(default=""),
                 limit: int = Query(default=50, ge=1, le=100),
                 kind: str = Query(default=""),
-                liked: bool = Query(default=False)):
+                liked: bool = Query(default=False),
+                q: str = Query(default="", max_length=200),
+                order: str = Query(default="newest")):
         """One page of the listing, newest first.
 
         `liked=1` narrows it to the favourites, on top of `kind`, and for
@@ -188,9 +263,15 @@ def register(api: APIRouter) -> None:
         An unrecognised `kind` is refused rather than rounded down to
         "everything": handing videos to a caller that asked for stills is
         the one wrong answer this route can give.
+
+        `q` keeps the files whose prompt or path holds it, case ignored,
+        and `order=oldest` turns the listing round. Both narrow or reorder
+        the whole listing before it is paged, for the reason `kind` does.
         """
         if kind not in ("", "image", "video"):
             raise HTTPException(400, "kind must be 'image', 'video', or left off.")
+        if order not in ("newest", "oldest"):
+            raise HTTPException(400, "order must be 'newest' or 'oldest'.")
         paths = (gallery_index.list_images() if kind == "image"
                  else gallery_index.list_videos() if kind == "video"
                  else gallery_index.list_media())
@@ -199,6 +280,11 @@ def register(api: APIRouter) -> None:
             # the index listed, without a resolve() per file in the tree.
             hearts = likes.liked_keys()
             paths = [p for p in paths if gallery_index._rel_key(p) in hearts]
+        needle = q.strip().lower()
+        if needle:
+            paths = [p for p in paths if _matches(p, needle)]
+        if order == "oldest":
+            paths = paths[::-1]
         start =int(cursor) if cursor.isdigit() else 0
         page = paths[start:start + limit]
         nxt = start + limit

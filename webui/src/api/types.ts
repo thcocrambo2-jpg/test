@@ -675,6 +675,23 @@ export interface RecentUploads {
   items: { name: string; url: string; thumbUrl: string; usedAt: string }[]
 }
 
+/** One of the user's own uploads, as the Gallery's Uploads section lists it. */
+export interface UploadItem {
+  name: string
+  url: string
+  thumbUrl: string
+  usedAt: string
+  width: number
+  height: number
+  bytes: number
+  /** How many generated files' recipes name it, so how many lose their
+   *  start image under "Load these settings" if it is deleted. */
+  uses: number
+}
+
+/** The Gallery's sort order. */
+export type GalleryOrder = 'newest' | 'oldest'
+
 /** A recipe as recipes.py stores it: the tab it came from, the seed the
  *  picture actually ran on, and `[[label, value], ...]` in that tab's own
  *  control order. Positional, and it has to be — a LoRA stack is eight
@@ -700,9 +717,20 @@ export interface ApiClient {
    *  only, which is what the reuse strip under an upload field wants — a
    *  page of the whole listing taken on a video tab is mostly clips, and
    *  an image input cannot take one. Both kinds are the gallery's filter. */
-  getGallery(cursor: string | null, kind?: MediaKind, liked?: boolean): Promise<GalleryPage>
+  getGallery(
+    cursor: string | null,
+    kind?: MediaKind,
+    liked?: boolean,
+    /** `q` keeps files whose prompt or path holds it; `order` turns the
+     *  listing round. Both apply to the whole listing, before paging. */
+    extra?: { q?: string; order?: GalleryOrder },
+  ): Promise<GalleryPage>
   /** The Recent uploads strip's list. Not gated on the Gallery feature. */
   getRecentUploads(): Promise<RecentUploads>
+  /** Every upload still kept, for the Gallery's Uploads section. */
+  getAllUploads(): Promise<{ items: UploadItem[] }>
+  /** Delete uploads for good, off the strip and off the disk. */
+  deleteUploads(names: string[]): Promise<{ deleted: number; failed: string[] }>
   deleteMedia(id: string): Promise<void>
   /** `preset`: the preset dropdown's name at the click, filed with the
    *  run's recipe so loading it later names that preset again. `next`
