@@ -500,8 +500,29 @@ def note_download(size: int, secs: float) -> None:
         d["files"] += 1
         d["bytes"] += size
         d["secs"] += secs
-        d["first"] = d["first"] or now - secs
+        d["first"] = min(d["first"] or now - secs, now - secs)
         d["last"] = now
+        d.setdefault("spans", []).append((now - secs, now))
+
+
+def _busy(spans) -> float:
+    """Seconds during which at least one download was running.
+
+    Not the sum of every file's time: with several files downloading at
+    once (EMBER_DOWNLOAD_WORKERS) that counts the same second two or three
+    times, and bytes over it would read as a slow link on a fast pod. Not
+    first-to-last either, which would count the gaps between files as
+    downloading. The union of the intervals is the time the link was in use.
+    """
+    total, end = 0.0, None
+    for start, stop in sorted(spans):
+        if end is None or start > end:
+            total += stop - start
+            end = stop
+        elif stop > end:
+            total += stop - end
+            end = stop
+    return total
 
 
 def emit_download_summary() -> None:
@@ -512,8 +533,16 @@ def emit_download_summary() -> None:
     if not d["files"]:
         emit("dl", files=0, bytes=0, secs=0, mbs=None)
         return
-    emit("dl", files=d["files"], bytes=d["bytes"], secs=round(d["secs"]),
-         wall_secs=round(d["last"] - d["first"]), mbs=round(d["bytes"] / 1e6 / max(d["secs"], 1e-3), 1))
+    # `mbs` is what the Runpod sniper judges a pod's download speed by, so
+    # it is bytes over the time the link was busy. `file_secs` keeps the old
+    # sum, for comparing with builds that downloaded one file at a time.
+    busy = _busy(d.get("spans") or [])
+    from ember.settings import DOWNLOAD_WORKERS
+    from ember.weights import pool
+    emit("dl", files=d["files"], bytes=d["bytes"], secs=round(busy),
+         file_secs=round(d["secs"]), wall_secs=round(d["last"] - d["first"]),
+         mbs=round(d["bytes"] / 1e6 / max(busy, 1e-3), 1),
+         workers=DOWNLOAD_WORKERS, retries=pool.retries_total)
 
 
 def render(key: str, steps: int, mp: float, s_per_step: float, pre_s: float, cold: bool) -> None:

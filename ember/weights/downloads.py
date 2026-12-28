@@ -26,9 +26,9 @@ from huggingface_hub import hf_hub_download, snapshot_download
 
 from ember.licensing import catalog
 from ember import features, podcheck
-from ember.weights import mirror
+from ember.weights import mirror, pool
 from ember.logs import log
-from ember.settings import CIVITAI_TOKEN, HF_TOKEN, MODELS_DIR
+from ember.settings import CIVITAI_TOKEN, DOWNLOAD_WORKERS, HF_TOKEN, MODELS_DIR
 from ember.pipelines.anima.constants import ANIMA_HF_FILES, ANIMA_HF_REPO
 from ember.pipelines.krea2.constants import (
     ABLITERATED_ENCODER_FILE,
@@ -86,7 +86,6 @@ from ember.pipelines.zimage.constants import (
 )
 
 DOWNLOAD_CHUNK = 8 * 1024 * 1024
-DOWNLOAD_RETRIES = 3
 
 
 def _took(dest: Path, t0: float) -> str:
@@ -108,20 +107,13 @@ def _took(dest: Path, t0: float) -> str:
                                           size / 1e6 / secs)
 
 
-def _with_retries(fn, desc: str):
-    """Call fn() with exponential-backoff retries."""
-    for attempt in range(1, DOWNLOAD_RETRIES + 1):
-        try:
-            return fn()
-        except Exception as exc:
-            if attempt == DOWNLOAD_RETRIES:
-                raise
-            wait = 5 * 2 ** (attempt - 1)
-            log.warning(
-                "%s failed (attempt %d/%d): %s — retrying in %ds",
-                desc, attempt, DOWNLOAD_RETRIES, exc, wait,
-            )
-            time.sleep(wait)
+def _with_retries(fn, desc: str, source: str = "hf"):
+    """Call fn() with backoff retries, in one of `source`'s download slots.
+
+    pool.retry: no retry for a failure that cannot change (a 404, no
+    access), and a shared cooldown when the source says 429.
+    """
+    return pool.retry(fn, desc, source)
 
 
 def from_mirror(dest: Path, relpath: str) -> bool:
@@ -167,24 +159,25 @@ def from_mirror(dest: Path, relpath: str) -> bool:
 def fetch_hf_file(relpath: str) -> None:
     """Download one Comfy-Org/Krea-2 file into MODELS_DIR, keeping its subfolder."""
     dest = MODELS_DIR / relpath
-    if dest.exists():
-        log.info("✓ %s (cached)", relpath)
-        return
-    if from_mirror(dest, relpath):
-        return
-    log.info("↓ %s ...", relpath)
-    t0 = time.time()
-    _with_retries(
-        lambda: hf_hub_download(
-            repo_id=HF_MODEL_REPO,
-            filename=relpath,
-            local_dir=MODELS_DIR,
-            token=HF_TOKEN,
-            revision=mirror.revision(HF_MODEL_REPO),
-        ),
-        desc=relpath,
-    )
-    log.info("✓ %s (from %s)%s", relpath, HF_MODEL_REPO, _took(dest, t0))
+    with pool.claim(dest):
+        if dest.exists():
+            log.info("✓ %s (cached)", relpath)
+            return
+        if from_mirror(dest, relpath):
+            return
+        log.info("↓ %s ...", relpath)
+        t0 = time.time()
+        _with_retries(
+            lambda: hf_hub_download(
+                repo_id=HF_MODEL_REPO,
+                filename=relpath,
+                local_dir=MODELS_DIR,
+                token=HF_TOKEN,
+                revision=mirror.revision(HF_MODEL_REPO),
+            ),
+            desc=relpath,
+        )
+        log.info("✓ %s (from %s)%s", relpath, HF_MODEL_REPO, _took(dest, t0))
 
 
 def fetch_hf_repo_file(repo: str, relpath: str) -> None:
@@ -198,85 +191,88 @@ def fetch_hf_repo_file(repo: str, relpath: str) -> None:
     mirror first, then upstream at the pinned revision, like the rest.
     """
     dest = MODELS_DIR / relpath
-    if dest.exists():
-        log.info("✓ %s (cached)", relpath)
-        return
-    if from_mirror(dest, relpath):
-        return
-    log.info("↓ %s (from %s) ...", relpath, repo)
-    t0 = time.time()
-    _with_retries(
-        lambda: hf_hub_download(
-            repo_id=repo,
-            filename=relpath,
-            local_dir=MODELS_DIR,
-            token=HF_TOKEN,
-            revision=mirror.revision(repo),
-        ),
-        desc=relpath,
-    )
-    log.info("✓ %s (from %s)%s", relpath, repo, _took(dest, t0))
+    with pool.claim(dest):
+        if dest.exists():
+            log.info("✓ %s (cached)", relpath)
+            return
+        if from_mirror(dest, relpath):
+            return
+        log.info("↓ %s (from %s) ...", relpath, repo)
+        t0 = time.time()
+        _with_retries(
+            lambda: hf_hub_download(
+                repo_id=repo,
+                filename=relpath,
+                local_dir=MODELS_DIR,
+                token=HF_TOKEN,
+                revision=mirror.revision(repo),
+            ),
+            desc=relpath,
+        )
+        log.info("✓ %s (from %s)%s", relpath, repo, _took(dest, t0))
 
 
 def fetch_abliterated_encoder() -> None:
     """Download the abliterated Qwen3-VL shards and merge them into one file."""
     relpath = f"text_encoders/{ABLITERATED_ENCODER_FILE}"
     dest = MODELS_DIR / relpath
-    if dest.exists():
-        log.info("✓ %s (cached)", ABLITERATED_ENCODER_FILE)
-        return
-    # The mirror stores the *merged* file, so a hit here skips the shard
-    # download and the merge below entirely — several minutes and a large
-    # transient disk+RAM spike on every cold pod.
-    if from_mirror(dest, relpath):
-        return
-    log.info("↓ %s (from %s) ...", ABLITERATED_ENCODER_FILE, ABLITERATED_ENCODER_REPO)
-    t0 = time.time()
-    snap = _with_retries(
-        lambda: snapshot_download(
-            repo_id=ABLITERATED_ENCODER_REPO, token=HF_TOKEN,
-            ignore_patterns=["*.bin", "*.gguf", "*.json", "*.txt", "*.md",
-                             "tokenizer*", "special_tokens*", "vocab*",
-                             "merges*", "config*", "preprocessor*"],
-        ),
-        desc=ABLITERATED_ENCODER_FILE,
-    )
-    from safetensors.torch import load_file, save_file
+    with pool.claim(dest):
+        if dest.exists():
+            log.info("✓ %s (cached)", ABLITERATED_ENCODER_FILE)
+            return
+        # The mirror stores the *merged* file, so a hit here skips the shard
+        # download and the merge below entirely — several minutes and a large
+        # transient disk+RAM spike on every cold pod.
+        if from_mirror(dest, relpath):
+            return
+        log.info("↓ %s (from %s) ...", ABLITERATED_ENCODER_FILE, ABLITERATED_ENCODER_REPO)
+        t0 = time.time()
+        snap = _with_retries(
+            lambda: snapshot_download(
+                repo_id=ABLITERATED_ENCODER_REPO, token=HF_TOKEN,
+                ignore_patterns=["*.bin", "*.gguf", "*.json", "*.txt", "*.md",
+                                 "tokenizer*", "special_tokens*", "vocab*",
+                                 "merges*", "config*", "preprocessor*"],
+            ),
+            desc=ABLITERATED_ENCODER_FILE,
+        )
+        from safetensors.torch import load_file, save_file
 
-    shards = sorted(Path(snap).glob("**/*.safetensors"))
-    if not shards:
-        raise FileNotFoundError(f"No safetensors shards found in {snap}")
-    state_dict = {}
-    for shard in shards:
-        state_dict.update(load_file(str(shard)))
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    save_file(state_dict, str(dest))
-    log.info("Merged abliterated encoder → %s", dest)
-    log.info("✓ %s (from %s)%s", relpath, ABLITERATED_ENCODER_REPO, _took(dest, t0))
+        shards = sorted(Path(snap).glob("**/*.safetensors"))
+        if not shards:
+            raise FileNotFoundError(f"No safetensors shards found in {snap}")
+        state_dict = {}
+        for shard in shards:
+            state_dict.update(load_file(str(shard)))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        save_file(state_dict, str(dest))
+        log.info("Merged abliterated encoder → %s", dest)
+        log.info("✓ %s (from %s)%s", relpath, ABLITERATED_ENCODER_REPO, _took(dest, t0))
 
 
 def fetch_edit_lora() -> None:
     """Download the Krea 2 Identity Edit LoRA into the loras folder."""
     relpath = f"loras/{EDIT_LORA_FILE}"
     dest = MODELS_DIR / relpath
-    if dest.exists():
-        log.info("✓ %s (cached)", EDIT_LORA_FILE)
-        return
-    if from_mirror(dest, relpath):
-        return
-    log.info("↓ %s (from %s) ...", EDIT_LORA_FILE, EDIT_LORA_REPO)
-    t0 = time.time()
-    _with_retries(
-        lambda: hf_hub_download(
-            repo_id=EDIT_LORA_REPO,
-            filename=EDIT_LORA_FILE,
-            local_dir=MODELS_DIR / "loras",
-            token=HF_TOKEN,
-            revision=mirror.revision(EDIT_LORA_REPO),
-        ),
-        desc=EDIT_LORA_FILE,
-    )
-    log.info("✓ %s (from %s)%s", relpath, EDIT_LORA_REPO, _took(dest, t0))
+    with pool.claim(dest):
+        if dest.exists():
+            log.info("✓ %s (cached)", EDIT_LORA_FILE)
+            return
+        if from_mirror(dest, relpath):
+            return
+        log.info("↓ %s (from %s) ...", EDIT_LORA_FILE, EDIT_LORA_REPO)
+        t0 = time.time()
+        _with_retries(
+            lambda: hf_hub_download(
+                repo_id=EDIT_LORA_REPO,
+                filename=EDIT_LORA_FILE,
+                local_dir=MODELS_DIR / "loras",
+                token=HF_TOKEN,
+                revision=mirror.revision(EDIT_LORA_REPO),
+            ),
+            desc=EDIT_LORA_FILE,
+        )
+        log.info("✓ %s (from %s)%s", relpath, EDIT_LORA_REPO, _took(dest, t0))
 
 
 def fetch_edit_lora_v2(filename: str) -> None:
@@ -287,22 +283,23 @@ def fetch_edit_lora_v2(filename: str) -> None:
     public.
     """
     dest = MODELS_DIR / "loras" / filename
-    if dest.exists():
-        log.info("✓ %s (cached)", filename)
-        return
-    log.info("↓ %s (from %s) ...", filename, EDIT_V2_LORA_REPO)
-    t0 = time.time()
-    _with_retries(
-        lambda: hf_hub_download(
-            repo_id=EDIT_V2_LORA_REPO,
-            filename=filename,
-            local_dir=MODELS_DIR / "loras",
-            token=HF_TOKEN,
-            revision=mirror.revision(EDIT_V2_LORA_REPO),
-        ),
-        desc=filename,
-    )
-    log.info("✓ loras/%s (from %s)%s", filename, EDIT_V2_LORA_REPO, _took(dest, t0))
+    with pool.claim(dest):
+        if dest.exists():
+            log.info("✓ %s (cached)", filename)
+            return
+        log.info("↓ %s (from %s) ...", filename, EDIT_V2_LORA_REPO)
+        t0 = time.time()
+        _with_retries(
+            lambda: hf_hub_download(
+                repo_id=EDIT_V2_LORA_REPO,
+                filename=filename,
+                local_dir=MODELS_DIR / "loras",
+                token=HF_TOKEN,
+                revision=mirror.revision(EDIT_V2_LORA_REPO),
+            ),
+            desc=filename,
+        )
+        log.info("✓ loras/%s (from %s)%s", filename, EDIT_V2_LORA_REPO, _took(dest, t0))
 
 
 def fetch_repackaged_file(repo: str, relpath: str) -> None:
@@ -313,84 +310,86 @@ def fetch_repackaged_file(repo: str, relpath: str) -> None:
     level afterwards (a same-filesystem rename, no extra disk needed).
     """
     dest = MODELS_DIR / relpath
-    if dest.exists():
-        log.info("✓ %s (cached)", relpath)
-        return
-    if from_mirror(dest, relpath):
-        return
-    log.info("↓ %s (from %s) ...", relpath, repo)
+    with pool.claim(dest):
+        if dest.exists():
+            log.info("✓ %s (cached)", relpath)
+            return
+        if from_mirror(dest, relpath):
+            return
+        log.info("↓ %s (from %s) ...", relpath, repo)
 
-    def _download():
-        path = hf_hub_download(
-            repo_id=repo,
-            filename=f"split_files/{relpath}",
-            local_dir=MODELS_DIR,
-            token=HF_TOKEN,
-            revision=mirror.revision(repo),
-        )
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        Path(path).rename(dest)
+        def _download():
+            path = hf_hub_download(
+                repo_id=repo,
+                filename=f"split_files/{relpath}",
+                local_dir=MODELS_DIR,
+                token=HF_TOKEN,
+                revision=mirror.revision(repo),
+            )
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            Path(path).rename(dest)
 
-    t0 = time.time()
-    _with_retries(_download, desc=relpath)
-    log.info("✓ %s (from %s)%s", relpath, repo, _took(dest, t0))
+        t0 = time.time()
+        _with_retries(_download, desc=relpath)
+        log.info("✓ %s (from %s)%s", relpath, repo, _took(dest, t0))
 
 
 def fetch_civitai_file(version_id: int, filename: str,
                        subdir: str = "loras") -> None:
     """Download a CivitAI model version with resume support and retries."""
     dest = MODELS_DIR / subdir / filename
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists():
-        log.info("✓ %s (cached)", filename)
-        return
-    # CivitAI is the source most likely to have deleted the file by now,
-    # so the mirror matters more here than anywhere else — and it needs no
-    # CIVITAI_TOKEN.
-    if from_mirror(dest, f"{subdir}/{filename}"):
-        return
+    with pool.claim(dest):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            log.info("✓ %s (cached)", filename)
+            return
+        # CivitAI is the source most likely to have deleted the file by now,
+        # so the mirror matters more here than anywhere else — and it needs no
+        # CIVITAI_TOKEN.
+        if from_mirror(dest, f"{subdir}/{filename}"):
+            return
 
-    def _download():
-        part = dest.with_suffix(dest.suffix + ".part")
-        resume_from = part.stat().st_size if part.exists() else 0
-        headers = {"Range": f"bytes={resume_from}-"} if resume_from else {}
-        params = {"token": CIVITAI_TOKEN} if CIVITAI_TOKEN else {}
-        with requests.get(
-            f"https://civitai.com/api/download/models/{version_id}",
-            params=params, headers=headers, stream=True,
-            timeout=(15, 120), allow_redirects=True,
-        ) as resp:
-            if resp.status_code in (401, 403):
-                raise RuntimeError(
-                    f"CivitAI refused the download (HTTP {resp.status_code}). "
-                    "Set the CIVITAI_TOKEN environment variable."
-                )
-            if resp.status_code == 416:  # the .part file is already complete
-                part.rename(dest)
-                return
-            resp.raise_for_status()
-            if "text/html" in resp.headers.get("content-type", ""):
-                raise RuntimeError(
-                    "CivitAI returned a web page instead of a file — the "
-                    "version id may be wrong, or the file requires login "
-                    "(set CIVITAI_TOKEN)."
-                )
-            resuming = resume_from > 0 and resp.status_code == 206
-            with open(part, "ab" if resuming else "wb") as fh:
-                for chunk in resp.iter_content(chunk_size=DOWNLOAD_CHUNK):
-                    fh.write(chunk)
-            expected = resp.headers.get("content-length")
-            received = part.stat().st_size - (resume_from if resuming else 0)
-            if expected and received != int(expected):
-                raise IOError(
-                    f"Truncated download: got {received} of {expected} bytes"
-                )
-        part.rename(dest)
+        def _download():
+            part = dest.with_suffix(dest.suffix + ".part")
+            resume_from = part.stat().st_size if part.exists() else 0
+            headers = {"Range": f"bytes={resume_from}-"} if resume_from else {}
+            params = {"token": CIVITAI_TOKEN} if CIVITAI_TOKEN else {}
+            with requests.get(
+                f"https://civitai.com/api/download/models/{version_id}",
+                params=params, headers=headers, stream=True,
+                timeout=(15, 120), allow_redirects=True,
+            ) as resp:
+                if resp.status_code in (401, 403):
+                    raise pool.Fatal(
+                        f"CivitAI refused the download (HTTP {resp.status_code}). "
+                        "Set the CIVITAI_TOKEN environment variable."
+                    )
+                if resp.status_code == 416:  # the .part file is already complete
+                    part.rename(dest)
+                    return
+                resp.raise_for_status()
+                if "text/html" in resp.headers.get("content-type", ""):
+                    raise pool.Fatal(
+                        "CivitAI returned a web page instead of a file — the "
+                        "version id may be wrong, or the file requires login "
+                        "(set CIVITAI_TOKEN)."
+                    )
+                resuming = resume_from > 0 and resp.status_code == 206
+                with open(part, "ab" if resuming else "wb") as fh:
+                    for chunk in resp.iter_content(chunk_size=DOWNLOAD_CHUNK):
+                        fh.write(chunk)
+                expected = resp.headers.get("content-length")
+                received = part.stat().st_size - (resume_from if resuming else 0)
+                if expected and received != int(expected):
+                    raise IOError(
+                        f"Truncated download: got {received} of {expected} bytes"
+                    )
+            part.rename(dest)
 
-    log.info("↓ %s (CivitAI version %d) ...", filename, version_id)
-    t0 = time.time()
-    _with_retries(_download, desc=filename)
-    log.info("✓ %s/%s (CivitAI version %d)%s", subdir, filename, version_id, _took(dest, t0))
+        log.info("↓ %s (CivitAI version %d) ...", filename, version_id)
+        t0 = time.time()
+        _with_retries(_download, desc=filename, source="civitai")
+        log.info("✓ %s/%s (CivitAI version %d)%s", subdir, filename, version_id, _took(dest, t0))
 
 
 def fetch_hf_file_to(repo: str, relpath: str, dest: Path) -> None:
@@ -400,24 +399,25 @@ def fetch_hf_file_to(repo: str, relpath: str, dest: Path) -> None:
     works when that layout already matches ComfyUI's. The V2 VAE lives at
     vae/wan/ upstream and has to land in vae/, so it is placed explicitly.
     """
-    if dest.exists():
-        log.info("✓ %s (cached)", dest.name)
-        return
-    if from_mirror(dest, dest.relative_to(MODELS_DIR).as_posix()):
-        return
-    log.info("↓ %s (from %s) ...", relpath, repo)
+    with pool.claim(dest):
+        if dest.exists():
+            log.info("✓ %s (cached)", dest.name)
+            return
+        if from_mirror(dest, dest.relative_to(MODELS_DIR).as_posix()):
+            return
+        log.info("↓ %s (from %s) ...", relpath, repo)
 
-    def _download():
-        path = hf_hub_download(repo_id=repo, filename=relpath,
-                               local_dir=MODELS_DIR, token=HF_TOKEN,
-                               revision=mirror.revision(repo))
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        Path(path).rename(dest)
+        def _download():
+            path = hf_hub_download(repo_id=repo, filename=relpath,
+                                   local_dir=MODELS_DIR, token=HF_TOKEN,
+                                   revision=mirror.revision(repo))
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            Path(path).rename(dest)
 
-    t0 = time.time()
-    _with_retries(_download, desc=relpath)
-    log.info("✓ %s (from %s)%s", dest.relative_to(MODELS_DIR).as_posix(), repo,
-             _took(dest, t0))
+        t0 = time.time()
+        _with_retries(_download, desc=relpath)
+        log.info("✓ %s (from %s)%s", dest.relative_to(MODELS_DIR).as_posix(), repo,
+                 _took(dest, t0))
 
 
 def _from_record_mirror(dest: Path, record) -> bool:
@@ -469,21 +469,22 @@ def fetch_private_file(url: str, dest: Path) -> None:
     interrupted download is never mistaken for a cached one. The link is
     a credential for as long as it lasts, so it is never logged.
     """
-    part = dest.with_name(dest.name + ".part")
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    with pool.claim(dest):
+        part = dest.with_name(dest.name + ".part")
+        dest.parent.mkdir(parents=True, exist_ok=True)
 
-    def get():
-        with urllib.request.urlopen(url, timeout=120) as response, \
-                part.open("wb") as out:
-            shutil.copyfileobj(response, out, 8 << 20)
-        part.replace(dest)
+        def get():
+            with urllib.request.urlopen(url, timeout=120) as response, \
+                    part.open("wb") as out:
+                shutil.copyfileobj(response, out, 8 << 20)
+            part.replace(dest)
 
-    t0 = time.time()
-    try:
-        _with_retries(get, desc=f"{dest.name} (private)")
-    finally:
-        part.unlink(missing_ok=True)
-    log.info("✓ %s (private)%s", dest.relative_to(MODELS_DIR).as_posix(), _took(dest, t0))
+        t0 = time.time()
+        try:
+            _with_retries(get, desc=f"{dest.name} (private)", source="r2")
+        finally:
+            part.unlink(missing_ok=True)
+        log.info("✓ %s (private)%s", dest.relative_to(MODELS_DIR).as_posix(), _took(dest, t0))
 
 
 def fetch_catalog_file(record, subdir: str) -> None:
@@ -505,20 +506,40 @@ def fetch_catalog_file(record, subdir: str) -> None:
     """
     relpath = f"{subdir}/{record.file}"
     dest = MODELS_DIR / relpath
-    if dest.exists():
-        log.info("✓ %s (cached)", relpath)
-        return
-    if _from_record_mirror(dest, record):
-        return
-    source = record.source
-    if source["kind"] == "civitai":
-        fetch_civitai_file(source["version"], record.file, subdir=subdir)
-    elif source["kind"] == "r2":
-        fetch_private_file(source["url"], dest)
-    else:
-        # Upstream's layout (e.g. vae/wan/ or a repo root) need not be
-        # ComfyUI's, so the file is placed at dest explicitly.
-        fetch_hf_file_to(source["repo"], source["path"], dest)
+    with pool.claim(dest):
+        if dest.exists():
+            log.info("✓ %s (cached)", relpath)
+            return
+        if _from_record_mirror(dest, record):
+            return
+        source = record.source
+        if source["kind"] == "civitai":
+            fetch_civitai_file(source["version"], record.file, subdir=subdir)
+        elif source["kind"] == "r2":
+            fetch_private_file(source["url"], dest)
+        else:
+            # Upstream's layout (e.g. vae/wan/ or a repo root) need not be
+            # ComfyUI's, so the file is placed at dest explicitly.
+            fetch_hf_file_to(source["repo"], source["path"], dest)
+
+
+def _submit(desc: str, fetch, fail=None) -> None:
+    """Queue one file's fetch on the download pool (pool.py).
+
+    `fail(exc)` logs what a failure costs: one tab, one dropdown choice.
+    Without it the failure is required, as it always was for the pieces
+    every Krea tab needs, and download_everything raises it once the rest
+    of the downloads have finished.
+    """
+    def run():
+        try:
+            fetch()
+        except Exception as exc:
+            if fail is None:
+                raise
+            fail(exc)
+
+    pool.submit(desc, run, required=fail is None)
 
 
 def download_catalog() -> None:
@@ -566,12 +587,12 @@ def download_catalog() -> None:
         return
     log.info("Catalogue files for %s: %d", ", ".join(keys), len(wanted))
     for relpath, (record, subdir, what) in wanted.items():
-        try:
-            fetch_catalog_file(record, subdir)
-        except Exception as exc:
-            log.error("Catalogue %s (%s) unavailable (%s) — that "
-                      "dropdown choice will refuse to run until a later run "
-                      "fetches it.", what, relpath, exc)
+        _submit(relpath,
+                lambda record=record, subdir=subdir: fetch_catalog_file(record, subdir),
+                lambda exc, what=what, relpath=relpath: log.error(
+                    "Catalogue %s (%s) unavailable (%s) — that dropdown "
+                    "choice will refuse to run until a later run fetches it.",
+                    what, relpath, exc))
 
 
 def download_v2_models() -> None:
@@ -582,13 +603,12 @@ def download_v2_models() -> None:
     does not describe. A failure disables only the V2 tabs, which name what
     they are waiting for, and the next run retries it.
     """
-    try:
-        fetch_hf_file_to(V2_VAE_HF_REPO, V2_VAE_HF_PATH,
-                         MODELS_DIR / "vae" / V2_VAE_FILE)
-    except Exception as exc:
-        log.error("Krea 2 V2 VAE %s unavailable (%s) — the V2 tab will "
-                  "refuse to run until a later run fetches it.",
-                  V2_VAE_FILE, exc)
+    _submit(V2_VAE_FILE,
+            lambda: fetch_hf_file_to(V2_VAE_HF_REPO, V2_VAE_HF_PATH,
+                                     MODELS_DIR / "vae" / V2_VAE_FILE),
+            lambda exc: log.error(
+                "Krea 2 V2 VAE %s unavailable (%s) — the V2 tab will refuse "
+                "to run until a later run fetches it.", V2_VAE_FILE, exc))
 
 
 def download_text_encoder() -> None:
@@ -597,14 +617,17 @@ def download_text_encoder() -> None:
     The abliterated build is preferred and the stock one is the fallback,
     so a failure here costs prompt latitude rather than a working tab.
     """
-    try:
-        fetch_abliterated_encoder()
-    except Exception as exc:
-        log.error(
-            "Abliterated encoder unavailable (%s) — "
-            "falling back to the standard encoder.", exc,
-        )
-        fetch_hf_file(f"text_encoders/{TEXT_ENCODER_FILE}")
+    def fetch():
+        try:
+            fetch_abliterated_encoder()
+        except Exception as exc:
+            log.error(
+                "Abliterated encoder unavailable (%s) — "
+                "falling back to the standard encoder.", exc,
+            )
+            fetch_hf_file(f"text_encoders/{TEXT_ENCODER_FILE}")
+
+    _submit("text encoder", fetch)
 
 
 def download_krea2_models() -> None:
@@ -617,17 +640,16 @@ def download_krea2_models() -> None:
     pipeline file the catalogue does not describe.
     """
     for relpath in HF_MODEL_FILES:
-        fetch_hf_file(relpath)
+        _submit(relpath, lambda relpath=relpath: fetch_hf_file(relpath))
 
 
 def download_edit_lora() -> None:
     """Fetch the Krea 2 Identity Edit LoRA (~1.9 GB) for the Edit tab."""
-    try:
-        fetch_edit_lora()
-    except Exception as exc:
-        # The Edit tab warns when this file is missing; everything else works.
-        log.error("Identity Edit LoRA unavailable (%s) — the Edit tab will "
-                  "stay disabled until it downloads on a later run.", exc)
+    # The Edit tab warns when this file is missing; everything else works.
+    _submit(EDIT_LORA_FILE, fetch_edit_lora,
+            lambda exc: log.error(
+                "Identity Edit LoRA unavailable (%s) — the Edit tab will stay "
+                "disabled until it downloads on a later run.", exc))
 
 
 def download_edit_lora_v2() -> None:
@@ -637,12 +659,12 @@ def download_edit_lora_v2() -> None:
     whose file is missing, and the next run retries it.
     """
     for filename in EDIT_V2_FILES:
-        try:
-            fetch_edit_lora_v2(filename)
-        except Exception as exc:
-            log.error("Edit V2 LoRA %s unavailable (%s) — the Edit V2 tab "
-                      "will refuse the choice that needs it until a later "
-                      "run fetches it.", filename, exc)
+        _submit(filename,
+                lambda filename=filename: fetch_edit_lora_v2(filename),
+                lambda exc, filename=filename: log.error(
+                    "Edit V2 LoRA %s unavailable (%s) — the Edit V2 tab will "
+                    "refuse the choice that needs it until a later run "
+                    "fetches it.", filename, exc))
 
 
 def _shared(relpaths) -> list:
@@ -668,29 +690,26 @@ def download_wan_models() -> None:
     models, fetched by the "catalog" group.
     """
     for relpath in _shared(WAN_HF_FILES):
-        try:
-            fetch_repackaged_file(WAN_HF_REPO, relpath)
-        except Exception as exc:
-            # A missing Wan file only degrades the Video tab; the Krea
-            # tabs must never be affected by it.
-            log.error("Wan 2.2 file %s unavailable (%s) — the Video tab "
-                      "will refuse to run until a later run fetches it.",
-                      relpath, exc)
+        # A missing Wan file only degrades the Video tab; the Krea tabs
+        # must never be affected by it.
+        _submit(relpath,
+                lambda relpath=relpath: fetch_repackaged_file(WAN_HF_REPO, relpath),
+                lambda exc, relpath=relpath: log.error(
+                    "Wan 2.2 file %s unavailable (%s) — the Video tab will "
+                    "refuse to run until a later run fetches it.", relpath, exc))
     for lora in (WAN_LIGHTNING_HIGH, WAN_LIGHTNING_LOW):
-        try:
-            fetch_hf_file_to(WAN_LIGHTNING_REPO, lora,
-                             MODELS_DIR / "loras" / lora)
-        except Exception as exc:
-            log.error("Wan 2.2 turbo LoRA %s unavailable (%s) — Turbo mode "
-                      "will refuse to run until a later run fetches it.",
-                      lora, exc)
-    try:
-        fetch_hf_file_to(WAN_RIFE_REPO, WAN_RIFE_MODEL,
-                         MODELS_DIR / WAN_RIFE_FILE)
-    except Exception as exc:
-        log.error("RIFE checkpoint %s unavailable (%s) — Smooth motion "
-                  "will be skipped until a later run fetches it.",
-                  WAN_RIFE_MODEL, exc)
+        _submit(lora,
+                lambda lora=lora: fetch_hf_file_to(WAN_LIGHTNING_REPO, lora,
+                                                   MODELS_DIR / "loras" / lora),
+                lambda exc, lora=lora: log.error(
+                    "Wan 2.2 turbo LoRA %s unavailable (%s) — Turbo mode will "
+                    "refuse to run until a later run fetches it.", lora, exc))
+    _submit(WAN_RIFE_MODEL,
+            lambda: fetch_hf_file_to(WAN_RIFE_REPO, WAN_RIFE_MODEL,
+                                     MODELS_DIR / WAN_RIFE_FILE),
+            lambda exc: log.error(
+                "RIFE checkpoint %s unavailable (%s) — Smooth motion will be "
+                "skipped until a later run fetches it.", WAN_RIFE_MODEL, exc))
 
 
 def download_minimax_models() -> None:
@@ -705,19 +724,19 @@ def download_minimax_models() -> None:
     lightx2v's repo and has to be placed under loras/ by hand.
     """
     for relpath in _shared(MINIMAX_HF_FILES):
-        try:
-            fetch_hf_repo_file(MINIMAX_HF_REPO, relpath)
-        except Exception as exc:
-            log.error("MiniMax H3 file %s unavailable (%s) — the MiniMax "
-                      "tabs will refuse to run until a later run fetches "
-                      "it.", relpath, exc)
-    try:
-        fetch_hf_file_to(MINIMAX_TURBO_LORA_REPO, MINIMAX_TURBO_LORA,
-                         MODELS_DIR / "loras" / MINIMAX_TURBO_LORA)
-    except Exception as exc:
-        log.error("MiniMax H3 turbo LoRA %s unavailable (%s) — the MiniMax "
-                  "tabs will refuse to run until a later run fetches it.",
-                  MINIMAX_TURBO_LORA, exc)
+        _submit(relpath,
+                lambda relpath=relpath: fetch_hf_repo_file(MINIMAX_HF_REPO, relpath),
+                lambda exc, relpath=relpath: log.error(
+                    "MiniMax H3 file %s unavailable (%s) — the MiniMax tabs "
+                    "will refuse to run until a later run fetches it.",
+                    relpath, exc))
+    _submit(MINIMAX_TURBO_LORA,
+            lambda: fetch_hf_file_to(MINIMAX_TURBO_LORA_REPO, MINIMAX_TURBO_LORA,
+                                     MODELS_DIR / "loras" / MINIMAX_TURBO_LORA),
+            lambda exc: log.error(
+                "MiniMax H3 turbo LoRA %s unavailable (%s) — the MiniMax tabs "
+                "will refuse to run until a later run fetches it.",
+                MINIMAX_TURBO_LORA, exc))
 
 
 def download_zimage_models() -> None:
@@ -732,18 +751,18 @@ def download_zimage_models() -> None:
     fetched whether or not the Upscale tick is ever used, at 67 MB.
     """
     for relpath in ZIMAGE_HF_FILES:
-        try:
-            fetch_repackaged_file(ZIMAGE_HF_REPO, relpath)
-        except Exception as exc:
-            log.error("Ember Lite file %s unavailable (%s) — the Ember Lite tab "
-                      "will refuse to run until a later run fetches it.",
-                      relpath, exc)
-    try:
-        fetch_hf_repo_file(ZIMAGE_UPSCALE_REPO, ZIMAGE_UPSCALE_HF_FILE)
-    except Exception as exc:
-        log.error("Ember Lite upscale model %s unavailable (%s) — Upscale 1.5x "
-                  "will refuse to run until a later run fetches it.",
-                  ZIMAGE_UPSCALE_HF_FILE, exc)
+        _submit(relpath,
+                lambda relpath=relpath: fetch_repackaged_file(ZIMAGE_HF_REPO, relpath),
+                lambda exc, relpath=relpath: log.error(
+                    "Ember Lite file %s unavailable (%s) — the Ember Lite tab "
+                    "will refuse to run until a later run fetches it.",
+                    relpath, exc))
+    _submit(ZIMAGE_UPSCALE_HF_FILE,
+            lambda: fetch_hf_repo_file(ZIMAGE_UPSCALE_REPO, ZIMAGE_UPSCALE_HF_FILE),
+            lambda exc: log.error(
+                "Ember Lite upscale model %s unavailable (%s) — Upscale 1.5x "
+                "will refuse to run until a later run fetches it.",
+                ZIMAGE_UPSCALE_HF_FILE, exc))
 
 
 def download_qwen21_models() -> None:
@@ -757,12 +776,12 @@ def download_qwen21_models() -> None:
     what it is waiting for, and the next run retries it.
     """
     for relpath in QWEN21_HF_FILES:
-        try:
-            fetch_hf_repo_file(QWEN21_HF_REPO, relpath)
-        except Exception as exc:
-            log.error("Qwen 2.1 file %s unavailable (%s) — the Qwen 2.1 "
-                      "Reference tab will refuse to run until a later run "
-                      "fetches it.", relpath, exc)
+        _submit(relpath,
+                lambda relpath=relpath: fetch_hf_repo_file(QWEN21_HF_REPO, relpath),
+                lambda exc, relpath=relpath: log.error(
+                    "Qwen 2.1 file %s unavailable (%s) — the Qwen 2.1 Reference "
+                    "tab will refuse to run until a later run fetches it.",
+                    relpath, exc))
 
 
 def download_qwen_edit_models() -> None:
@@ -778,20 +797,20 @@ def download_qwen_edit_models() -> None:
     retries it.
     """
     for relpath in QWEN_EDIT_HF_FILES:
-        try:
-            fetch_repackaged_file(QWEN_EDIT_HF_REPO, relpath)
-        except Exception as exc:
-            log.error("Qwen Edit 2511 file %s unavailable (%s) — the Qwen "
-                      "Edit 2511 tab will refuse to run until a later run "
-                      "fetches it.", relpath, exc)
+        _submit(relpath,
+                lambda relpath=relpath: fetch_repackaged_file(QWEN_EDIT_HF_REPO, relpath),
+                lambda exc, relpath=relpath: log.error(
+                    "Qwen Edit 2511 file %s unavailable (%s) — the Qwen Edit "
+                    "2511 tab will refuse to run until a later run fetches it.",
+                    relpath, exc))
     for filename in QWEN_EDIT_LIGHTNING_FILES:
-        try:
-            fetch_hf_file_to(QWEN_EDIT_LIGHTNING_REPO, filename,
-                             MODELS_DIR / "loras" / filename)
-        except Exception as exc:
-            log.error("Qwen Edit 2511 Lightning LoRA %s unavailable (%s) — "
-                      "that Speed choice will refuse to run until a later "
-                      "run fetches it.", filename, exc)
+        _submit(filename,
+                lambda filename=filename: fetch_hf_file_to(
+                    QWEN_EDIT_LIGHTNING_REPO, filename, MODELS_DIR / "loras" / filename),
+                lambda exc, filename=filename: log.error(
+                    "Qwen Edit 2511 Lightning LoRA %s unavailable (%s) — that "
+                    "Speed choice will refuse to run until a later run fetches "
+                    "it.", filename, exc))
 
 
 def download_anima_models() -> None:
@@ -805,12 +824,11 @@ def download_anima_models() -> None:
     the next run retries it.
     """
     for relpath in ANIMA_HF_FILES:
-        try:
-            fetch_repackaged_file(ANIMA_HF_REPO, relpath)
-        except Exception as exc:
-            log.error("Anima file %s unavailable (%s) — the Anima tab will "
-                      "refuse to run until a later run fetches it.",
-                      relpath, exc)
+        _submit(relpath,
+                lambda relpath=relpath: fetch_repackaged_file(ANIMA_HF_REPO, relpath),
+                lambda exc, relpath=relpath: log.error(
+                    "Anima file %s unavailable (%s) — the Anima tab will refuse "
+                    "to run until a later run fetches it.", relpath, exc))
 
 
 def download_moss_models() -> None:
@@ -824,22 +842,23 @@ def download_moss_models() -> None:
     the tab, a missing LoRA only Fast, and the next run retries it.
     """
     for relpath in MOSS_HF_FILES:
-        try:
-            fetch_hf_file_to(MOSS_HF_REPO, relpath, MODELS_DIR / relpath)
-        except Exception as exc:
-            log.error("MOSS file %s unavailable (%s) — the MOSS tab will "
-                      "refuse to run until a later run fetches it.",
-                      relpath, exc)
-    try:
-        fetch_hf_file_to(MOSS_DMD_REPO, MOSS_DMD_REPO_FILE,
-                         MODELS_DIR / "loras" / MOSS_DMD_LORA)
-    except Exception as exc:
-        log.error("MOSS 8-step LoRA unavailable (%s) — Fast will refuse to "
-                  "run until a later run fetches it.", exc)
+        _submit(relpath,
+                lambda relpath=relpath: fetch_hf_file_to(MOSS_HF_REPO, relpath,
+                                                         MODELS_DIR / relpath),
+                lambda exc, relpath=relpath: log.error(
+                    "MOSS file %s unavailable (%s) — the MOSS tab will refuse "
+                    "to run until a later run fetches it.", relpath, exc))
+    _submit(MOSS_DMD_LORA,
+            lambda: fetch_hf_file_to(MOSS_DMD_REPO, MOSS_DMD_REPO_FILE,
+                                     MODELS_DIR / "loras" / MOSS_DMD_LORA),
+            lambda exc: log.error(
+                "MOSS 8-step LoRA unavailable (%s) — Fast will refuse to run "
+                "until a later run fetches it.", exc))
 
 
-# Asset group → the function that fetches it. Iteration order is download
-# order, so the cheap shared pieces land before the tens of gigabytes.
+# Asset group → the function that queues its files. Iteration order is the
+# order the pool starts them in, so the cheap shared pieces begin before the
+# tens of gigabytes.
 ASSET_GROUPS = {
     "text_encoder": download_text_encoder,
     "krea2": download_krea2_models,
@@ -894,6 +913,15 @@ def download_everything() -> None:
             "variable is set — trying anonymously (many downloads will be "
             "refused)."
         )
-    for name, fetch in ASSET_GROUPS.items():
+    if pool.parallel():
+        log.info("Downloading up to %d files at once (EMBER_DOWNLOAD_WORKERS)",
+                 DOWNLOAD_WORKERS)
+    t0 = time.time()
+    for name, queue in ASSET_GROUPS.items():
         if name in groups:
-            fetch()
+            queue()
+    # Every queued file, then the first failure that was not allowed to be
+    # one — after the rest have finished, so one missing VAE does not
+    # abandon forty gigabytes half-way.
+    pool.wait()
+    log.info("Model downloads took %.0f s", time.time() - t0)

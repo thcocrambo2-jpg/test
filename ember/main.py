@@ -24,6 +24,7 @@ installed them, so the app can bootstrap itself on a bare pod.
 
 import shutil
 import sys
+import threading
 
 from ember.comfy import setup as bootstrap
 from ember.licensing import catalog
@@ -33,6 +34,7 @@ from ember import logs, settings
 from ember.logs import log
 from ember.settings import (
     COMFY_DIR,
+    DOWNLOAD_WORKERS,
     KREA_RESERVE_VRAM_GB,
     MODELS_DIR,
     TEMP_DIR,
@@ -58,6 +60,39 @@ from ember.pipelines.qwen_edit.constants import (
 )
 from ember.pipelines.wan.constants import WAN_RIFE_NODES
 from ember.pipelines.zimage.constants import ZIMAGE_UPSCALE_NODES
+
+
+def _run_downloads() -> None:
+    from ember.weights import downloads
+
+    with podcheck.rx_meter():
+        downloads.download_everything()
+
+
+class _Downloads(threading.Thread):
+    """`_run_downloads` in the background, keeping what it raised for
+    `main` to raise on the main thread once it joins."""
+
+    def __init__(self) -> None:
+        # A daemon, so a failed install that ends the app is not kept
+        # alive by forty gigabytes still coming down.
+        super().__init__(name="downloads", daemon=True)
+        self.error: BaseException | None = None
+
+    def run(self) -> None:
+        try:
+            _run_downloads()
+        except BaseException as exc:             # noqa: BLE001
+            self.error = exc
+
+
+def _start_downloads() -> "_Downloads":
+    # Imported here, on the main thread, before any pip pass runs: an import
+    # that races a pip install of the same package can see half of it.
+    from ember.weights import downloads  # noqa: F401
+    thread = _Downloads()
+    thread.start()
+    return thread
 
 
 def main() -> None:
@@ -128,6 +163,20 @@ def main() -> None:
     # EMBER_PODCHECK log line, for the Runpod sniper. Off a pod it is off.
     check = podcheck.start()
 
+    # 5 (early) · Model + LoRA downloads, alongside the installs below.
+    #
+    # Nothing in steps 3-4 is needed to fetch weights: they go straight
+    # into MODELS_DIR (link_model_dirs only points ComfyUI's folders at
+    # it), and requests / huggingface_hub / hf_xet are part of this app,
+    # not of what pip installs. So the network spends the pip passes and
+    # the node-pack clones pulling weights instead of idling, and the boot
+    # costs the longer of the two rather than both. The net probe above
+    # has already run, so it still measured a quiet link.
+    #
+    # EMBER_DOWNLOAD_WORKERS=1 keeps the old order: installs, then
+    # downloads, one file at a time.
+    downloads = _start_downloads() if DOWNLOAD_WORKERS > 1 else None
+
     # 3-4 · Clone ComfyUI (idempotent) and install all requirements.
     # PyTorch first, and before install_comfyui specifically: ComfyUI's own
     # requirements.txt lists `torch` unpinned, so on a machine without one
@@ -148,10 +197,13 @@ def main() -> None:
     log.info("Environment ready (Python %s)", sys.version.split()[0])
 
     # 5 · Model + LoRA downloads (idempotent — only fetches what is missing).
-    from ember.weights import downloads
-
-    with podcheck.rx_meter():
-        downloads.download_everything()
+    if downloads is None:
+        _run_downloads()
+    else:
+        log.info("Environment ready — waiting for the model downloads")
+        downloads.join()
+        if downloads.error is not None:
+            raise downloads.error
     log.info(
         "Downloads complete — %.1f GB free on %s",
         shutil.disk_usage(TEMP_DIR).free / 1e9, TEMP_DIR,

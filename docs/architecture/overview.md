@@ -22,9 +22,22 @@ true, or must *not* yet have happened, when it runs.
 | 3 | Resolve which tabs the key grants | `features.resolve()` |
 | 4 | Load the model and LoRA catalogue | `catalog.load()` |
 | 5 | Clone ComfyUI, install requirements and custom nodes | `ember.comfy.setup` |
-| 6 | Download the weights the granted features need | `downloads.download_everything()` |
+| 6 | Download the weights the granted features need — started right after the pod check, alongside step 5, and waited for before step 7 | `downloads.download_everything()` |
 | 7 | Start one or two ComfyUI servers and wait for their APIs | `ember.comfy.server` |
 | 8 | Serve the app and open the tunnel | `serve.serve()` |
+
+**Downloads overlap the installs.** Nothing in step 5 is needed to fetch
+weights: they go straight into `MODELS_DIR`, and the libraries that fetch
+them are part of the app rather than of what pip installs. So with
+`EMBER_DOWNLOAD_WORKERS` above 1 (the default is 3) the downloads start in a
+background thread as soon as the pod check's network probe has run, a few
+files at a time, and `main()` joins it before starting ComfyUI. How they
+stay under rate limits is in
+[`ember/weights/pool.py`](../../ember/weights/pool.py): a cap per source
+(Hugging Face, CivitAI, signed R2 links), one shared pause for a source
+that answers 429, and no retry for a failure that cannot change, such as
+a 404. `EMBER_DOWNLOAD_WORKERS=1` restores the old order: installs, then
+downloads, one file at a time.
 
 **Configuration first, and nothing on import.**
 [`ember/settings.py`](../../ember/settings.py) runs nothing when it is

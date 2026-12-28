@@ -61,7 +61,7 @@ logs.setup()
 settings.ensure_dirs()
 settings.log_startup()
 
-from ember.weights import downloads  # noqa: E402
+from ember.weights import downloads, pool  # noqa: E402
 from ember import features  # noqa: E402
 from ember.pipelines.krea2.constants import (  # noqa: E402
     ABLITERATED_ENCODER_FILE,
@@ -196,17 +196,22 @@ def run_groups():
     # reads the enabled features' lists to know what to fetch, so with none
     # resolved it would have nothing to answer from.
     features.resolve([f.key for f in features.FEATURES])
+    # One file at a time, so each group's lines print under its heading:
+    # a group function only queues its files (pool.py), and with one worker
+    # the queue runs each one as it is queued.
+    pool.DOWNLOAD_WORKERS = 1
     for name, fetch in downloads.ASSET_GROUPS.items():
         print(f"── {name}")
         try:
             fetch()
         except Exception as exc:  # an unguarded fetch inside a group
             print(f"   group stopped early: {exc}")
+    pool.wait()
 
 
 def check():
     # No retries, no sleeps: every refusal is final.
-    downloads.DOWNLOAD_RETRIES = 1
+    pool.RETRIES = 1
     install_check_stubs()
     seen = _WouldFetch()
     downloads.log.addHandler(seen)

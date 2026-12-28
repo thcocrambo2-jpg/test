@@ -55,6 +55,7 @@ running the deployment, or a **developer** working on a checkout.
 | `EMBER_LICENSE_GRACE` | `1800` (seconds) | How long the app keeps running when the licence server is unreachable. Long enough not to kill a video render mid-way, short enough that a cut-off pod does not run indefinitely. | operator |
 | `EMBER_KEEP_MODELS_LOADED` | unset | Set to anything and models are *not* unloaded between swaps. Off by default; see [Model swapping](architecture/model-swapping.md). | developer |
 | `EMBER_SAGE_ATTENTION` | `1` | `0`, `false`, `no` or `off` runs ComfyUI with PyTorch attention instead of SageAttention. The first thing to try if a tab's output looks wrong on a card where it did not. | customer |
+| `EMBER_DOWNLOAD_WORKERS` | `3` | How many model files download at once at boot, 1 to 8, alongside the pip installs. Each source has its own lower cap (CivitAI 2, signed R2 links 2). `1` restores the old behaviour: installs first, then one file at a time. | operator |
 | `EMBER_WAN_PARALLEL` | unset | Set to anything and video jobs get their own ComfyUI instance on port 8189, so a quick image never queues behind a long render. Only has an effect when the `wan_i2v` feature is on. | operator |
 | `EMBER_MAIN_RESERVE_VRAM` | `26` (GB) | Parallel mode only: VRAM the image instance leaves free for the video one. | operator |
 | `EMBER_WAN_RESERVE_VRAM` | `22` (GB) | Parallel mode only: VRAM the video instance leaves free for the image one. | operator |

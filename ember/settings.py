@@ -260,6 +260,21 @@ HF_TOKEN = os.environ.get("HF_TOKEN") or None
 # Only needed when a download falls through to CivitAI — i.e. when the
 # mirror could not serve it. A healthy mirrored pod never uses this.
 CIVITAI_TOKEN = os.environ.get("CIVITAI_TOKEN") or None
+
+
+def _workers(raw: str | None) -> int:
+    """EMBER_DOWNLOAD_WORKERS as a count from 1 to 8; 3 when unset or bad."""
+    try:
+        return min(max(int(str(raw).strip()), 1), 8)
+    except (TypeError, ValueError):
+        return 3
+
+
+# How many model files download at once (ember/weights/pool.py). 1 is the
+# old one-file-at-a-time behaviour, and the thing to try first if a pod's
+# downloads misbehave. Each source has its own lower cap on top of this.
+# EMBER_ only: a new variable has no KREA2_ spelling to fall back to.
+DOWNLOAD_WORKERS = _workers(os.environ.get("EMBER_DOWNLOAD_WORKERS", "3"))
 # The key 🎥 MiniMax I2V's and 🎞️ MiniMax T2V's Auto prompt writes with.
 # OpenRouter's own name for it, which is what the ComfyUI workflows the
 # feature came from read, so a pod already set up for those needs nothing

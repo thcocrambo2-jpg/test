@@ -69,6 +69,15 @@ the name the feature's `needs` uses. `download_everything()` works from
 the union of the groups the enabled features asked for, so a shared file
 is fetched once.
 
+A group function does not download anything itself: it queues each file
+with `_submit(desc, fetch, fail)`, and the pool runs them a few at a time
+(see [`pool.py`](../../ember/weights/pool.py)). `fail(exc)` logs what a
+missing file costs, usually one tab or one dropdown choice. Leave it out
+only for a file every Krea tab needs: a failure then stops the boot once
+the other downloads have finished. Bind loop variables as lambda
+defaults (`lambda relpath=relpath: ...`), or every job fetches the last
+one.
+
 If the tab offers catalogue models or LoRAs, it also names the `catalog`
 group — the one group whose contents are not fixed in code. Add the group
 to `CIVITAI_GROUPS` if anything in it comes from CivitAI, so the missing
