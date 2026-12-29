@@ -62,6 +62,36 @@ rather than *stopped* until it is.
 A handler that raises is a bug, but it must not take the lane down with
 it: the worker logs and recovers rather than dying.
 
+## Freezing the queue
+
+Queue a pile of work, then start testing something by hand, and every gap
+between your test runs lets a job from the pile take the GPU. **Freeze**
+(the button at the top of the queue drawer, `POST /api/v1/queue/freeze`)
+fixes that:
+
+- Every job waiting at that moment, in every lane, is marked `held`. The
+  workers' `_claim` skips held jobs, so none of them starts.
+- The running job is not touched.
+- Anything queued after the click runs as normal, whoever queued it: the
+  browser, the auto-prompt loop, a script calling the API. The queue does
+  not care where a job came from.
+- **Run next** on a held row (`move` with `to="top"`) releases that one
+  job and puts it at the front of its lane. Other moves reorder a held
+  job but leave it held. Cancel works as usual.
+- **Unfreeze** (`POST /api/v1/queue/unfreeze`) releases every held job
+  *behind* the jobs still waiting, so whatever you queued during the
+  freeze finishes first. Within each group the order is kept.
+
+The queue is frozen exactly while some job is held. There is no separate
+flag, so releasing the last held job with Run next unfreezes it too. A
+held job has `place` 0 and does not count in another job's place, so
+"N ahead" on a tab means jobs that will really run first. The queue lives
+in memory, so a restart loses the freeze along with the queue.
+
+The snapshot (`GET /api/v1/queue` and the `queue` stream event) carries
+`held` per job, plus `held` (count) and `frozen` for the whole queue.
+`waiting` still counts held jobs.
+
 ## How results get back to a tab
 
 The submit is long over by the time there are any, so it cannot return

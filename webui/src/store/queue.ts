@@ -68,6 +68,8 @@ export interface Job {
   /** The server queue's stamp on this job's last change — what makes "is the
    *  output I hold for this job the output it has now?" answerable. */
   revision: number
+  /** Waiting but frozen: no worker takes it until it is released. */
+  held: boolean
 }
 
 /** How the app is learning about the queue right now.
@@ -82,6 +84,8 @@ export type Transport = 'off' | 'live' | 'polling'
 
 interface QueueState {
   jobs: Job[]
+  /** Some waiting job is held. See queue.py "Freezing". */
+  frozen: boolean
   connected: boolean
   transport: Transport
   /** Per-tab pointer at the run whose output the tab is showing. */
@@ -117,6 +121,8 @@ interface QueueState {
   dismissError(id: string): void
   remove(id: string): void
   clearFinished(): void
+  /** Freeze or unfreeze the whole queue. Resolves to the server's line. */
+  setFrozen(frozen: boolean): Promise<string>
   select(tabKey: string, jobId: string): void
 }
 
@@ -191,6 +197,7 @@ function merge(row: QueueJob, previous: Job | undefined): Job {
     seed: previous?.seed ?? null,
     prompt: previous?.prompt ?? (row.title === '—' ? '' : row.title),
     revision: row.revision,
+    held: row.status === 'queued' && (row.held ?? false),
     etaAt: typeof row.eta === 'number' ? Date.now() + row.eta * 1000 : null,
     startedAt: previous?.startedAt ?? row.submitted * 1000,
     endedAt:
@@ -320,7 +327,10 @@ export const useQueue = create<QueueState>((set, get) => {
         // history is still worth showing in the run picker.
         const seen = new Set(jobs.map((job) => job.id))
         const orphans = state.jobs.filter((job) => !seen.has(job.id))
-        return { jobs: trim([...jobs, ...orphans]) }
+        return {
+          jobs: trim([...jobs, ...orphans]),
+          frozen: event.queue.frozen ?? jobs.some((job) => job.held),
+        }
       })
       /* Drop the applied-output marks for runs this browser no longer
        * holds — trimmed away here, cleared by the user, or gone with a
@@ -393,6 +403,7 @@ export const useQueue = create<QueueState>((set, get) => {
 
   return {
     jobs: [],
+    frozen: false,
     connected: false,
     transport: 'off',
     activeByTab: {},
@@ -547,6 +558,7 @@ export const useQueue = create<QueueState>((set, get) => {
               seed: null,
               prompt,
               revision: 0,
+              held: false,
               etaAt: null,
               startedAt: Date.now(),
               endedAt: null,
@@ -580,6 +592,7 @@ export const useQueue = create<QueueState>((set, get) => {
               seed: null,
               prompt,
               revision: 0,
+              held: false,
               etaAt: null,
               startedAt: Date.now(),
               endedAt: Date.now(),
@@ -631,6 +644,16 @@ export const useQueue = create<QueueState>((set, get) => {
       }))
     },
 
+    async setFrozen(frozen) {
+      try {
+        const { message, queue } = frozen ? await api.freezeQueue() : await api.unfreezeQueue()
+        onEvent({ type: 'queue', queue })
+        return message
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error)
+      }
+    },
+
     select(tabKey, jobId) {
       set((state) => ({ activeByTab: { ...state.activeByTab, [tabKey]: jobId } }))
     },
@@ -661,8 +684,20 @@ export function isLive(job: Job): boolean {
 }
 
 /** One lane's waiting jobs in the order they will run — the reverse of the
- *  store, which reads newest first. */
+ *  store, which reads newest first. Held jobs are not in it: they do not
+ *  run until released (see `heldLine`). */
 export function waitingLine(jobs: Job[], lane: string): Job[] {
+  return laneLine(jobs, lane).filter((job) => !job.held)
+}
+
+/** One lane's frozen jobs, in the order they will run once released. */
+export function heldLine(jobs: Job[], lane: string): Job[] {
+  return laneLine(jobs, lane).filter((job) => job.held)
+}
+
+/** Every waiting job of a lane, held or not, oldest first: the line the
+ *  server's `move` works on. */
+function laneLine(jobs: Job[], lane: string): Job[] {
   return jobs.filter((job) => job.status === 'queued' && job.lane === lane).reverse()
 }
 
@@ -676,7 +711,7 @@ function reorder(jobs: Job[], id: string, target: JobMove): Job[] {
   jobs.forEach((other, index) => {
     if (other.status === 'queued' && other.lane === job.lane) slots.push(index)
   })
-  const line = waitingLine(jobs, job.lane)
+  const line = laneLine(jobs, job.lane)
   const start = line.indexOf(job)
   line.splice(start, 1)
   let to: number
@@ -686,7 +721,9 @@ function reorder(jobs: Job[], id: string, target: JobMove): Job[] {
   } else {
     to = { top: 0, up: start - 1, down: start + 1, bottom: line.length }[target.to]
   }
-  line.splice(Math.max(0, Math.min(line.length, to)), 0, job)
+  // "Run next" on a frozen job releases it, as the server does.
+  const moved = 'to' in target && target.to === 'top' && job.held ? { ...job, held: false } : job
+  line.splice(Math.max(0, Math.min(line.length, to)), 0, moved)
   const next = [...jobs]
   // Back to newest first before it goes into the slots.
   line.reverse().forEach((other, index) => {

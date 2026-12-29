@@ -24,6 +24,21 @@ a ComfyUI instance of its own and on "comfy" when it shares one.
 Registering a lane starts its worker, and each is registered with the
 ComfyUI client that serves it so a running job can be interrupted.
 
+Freezing
+--------
+Queue a pile of work, then start an experiment by hand, and every pause
+between your test runs hands the GPU to the pile. freeze() marks every job
+waiting at that moment as *held*. A worker never picks a held job, and
+anything queued after the click (from the browser, a script, anywhere)
+runs as normal. "Run next" on a held job (move to="top") releases that one
+job and puts it at the front. unfreeze() releases the rest behind whatever
+is still waiting, so the experiment finishes first. The job already
+running is never touched, and every lane freezes at once.
+
+The queue is frozen exactly while some job is held, so there is no flag
+to fall out of step: release the last held job one at a time and the
+queue is simply not frozen any more.
+
 Everything here is process-wide, like the ComfyUI server it feeds. Two
 browser tabs open on the same pod see one queue, which is the truthful
 picture: there is one GPU behind them.
@@ -92,6 +107,9 @@ class Job:
     # None when nothing can be said yet. Set by eta.py through report_eta;
     # only ever meaningful while RUNNING.
     eta_at: float | None = None
+    # Waiting, but frozen: no worker takes it until it is released. See
+    # "Freezing" above. Only ever True while QUEUED.
+    held: bool = False
     _stop: threading.Event = field(default_factory=threading.Event)
 
 
@@ -119,6 +137,9 @@ class JobView:
     # taken; None when there is no estimate. Relative on purpose: the
     # browser's clock and this one need not agree.
     eta: float | None = None
+    # Frozen in the queue: waiting, but no worker will take it until it is
+    # released. A held job has place 0.
+    held: bool = False
 
 
 # One lock for everything. The critical sections are all "read or write a
@@ -246,6 +267,7 @@ def cancel(job_id: str) -> str:
         title = job.title
         if job.status == QUEUED:
             job.status = CANCELLED
+            job.held = False
             job.progress = "Removed before it started"
             job.finished = time.time()
             _stamp(job)
@@ -312,16 +334,71 @@ def move(job_id: str, *, to: str | None = None,
             return f"⚠️ Unknown move: {to!r}."
         target = max(0, min(len(line), target))
         line.insert(target, job)
-        if target == start:
+        # "Run next" on a frozen job is how one job is let out of the
+        # freeze: it goes to the front and is no longer held. Any other
+        # move only reorders it among the waiting jobs and leaves it held.
+        released = to == "top" and job.held
+        if released:
+            job.held = False
+        if target == start and not released:
             return ""
         for slot, item in zip(slots, line):
             _JOBS[slot] = item
         _stamp(job)
-    log.info("Moved job %s to #%d in the %s lane", job_id, target + 1,
+        if released:
+            _WAKE.notify_all()
+    log.info("%s job %s to #%d in the %s lane",
+             "Released" if released else "Moved", job_id, target + 1,
              job.lane)
     if target == 0:
         return f"⤒ “{job.title}” runs next."
     return f"↕️ Moved “{job.title}” to #{target + 1}."
+
+
+def freeze() -> str:
+    """Hold every job waiting right now, in every lane. See "Freezing".
+
+    Freezing again while frozen also holds whatever was queued since,
+    which is what the button means at that moment.
+    """
+    with _LOCK:
+        caught = [job for job in _JOBS if job.status == QUEUED and not job.held]
+        for job in caught:
+            job.held = True
+            job.progress = "❄️ Frozen — waiting for the queue to unfreeze"
+            _stamp(job)
+    if not caught:
+        return ""
+    log.info("Queue frozen: %d waiting job(s) held", len(caught))
+    return f"❄️ Froze {len(caught)} waiting job(s). New jobs still run."
+
+
+def unfreeze() -> str:
+    """Release every held job, behind the jobs still waiting.
+
+    Per lane, the waiting jobs keep the slots they hold in _JOBS (as in
+    move), with the ones queued during the freeze moved in front of the
+    released ones. Within each group the order is kept.
+    """
+    with _WAKE:
+        held = [job for job in _JOBS if job.status == QUEUED and job.held]
+        if not held:
+            return ""
+        for lane in {job.lane for job in held}:
+            slots = [i for i, j in enumerate(_JOBS)
+                     if j.lane == lane and j.status == QUEUED]
+            line = [_JOBS[i] for i in slots]
+            line = ([j for j in line if not j.held]
+                    + [j for j in line if j.held])
+            for slot, item in zip(slots, line):
+                _JOBS[slot] = item
+        for job in held:
+            job.held = False
+            job.progress = "Waiting for its turn"
+            _stamp(job)
+        _WAKE.notify_all()
+    log.info("Queue unfrozen: %d job(s) released", len(held))
+    return f"▶️ Unfroze {len(held)} job(s)."
 
 
 def clear_finished() -> str:
@@ -387,18 +464,19 @@ def _view(job: Job) -> JobView:
     image jobs into the place of a video job they were not holding up.
     """
     place = 0
-    if job.status == QUEUED:
+    if job.status == QUEUED and not job.held:
         place = 1
         for other in _JOBS:
             if other is job:
                 break
-            if other.status == QUEUED and other.lane == job.lane:
+            if (other.status == QUEUED and other.lane == job.lane
+                    and not other.held):
                 place += 1
     return JobView(id=job.id, lane=job.lane, tab=job.tab,
                    tab_label=job.tab_label, title=job.title,
                    status=job.status, progress=job.progress,
                    submitted=job.submitted, place=place,
-                   revision=job.revision,
+                   revision=job.revision, held=job.held,
                    eta=(max(0.0, job.eta_at - time.time())
                         if job.status == RUNNING and job.eta_at is not None
                         else None))
@@ -496,7 +574,8 @@ def _claim(lane: str) -> Job:
     with _WAKE:
         while True:
             for job in _JOBS:
-                if job.lane == lane and job.status == QUEUED:
+                if (job.lane == lane and job.status == QUEUED
+                        and not job.held):
                     job.status = RUNNING
                     job.started = time.time()
                     job.progress = "Starting…"

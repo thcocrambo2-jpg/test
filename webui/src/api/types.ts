@@ -424,12 +424,19 @@ export interface QueueJob {
    *  because ComfyUI does not send one. Optional so a server one release
    *  behind this build still parses. */
   eta?: number | null
+  /** Frozen: waiting, but no worker takes it until it is released. Its
+   *  place is 0. Optional so an older server still parses. */
+  held?: boolean
 }
 
 export interface QueueSnapshot {
   revision: number
+  /** Every waiting job, held ones included. */
   waiting: number
   running: number
+  /** How many waiting jobs are frozen; the queue is frozen while any is. */
+  held?: number
+  frozen?: boolean
   jobs: QueueJob[]
 }
 
@@ -746,6 +753,10 @@ export interface ApiClient {
    *  the job was already there, and starts with ⚠️ when it was refused. */
   moveJob(jobId: string, target: JobMove): Promise<{ message: string; queue: QueueSnapshot }>
   clearFinished(): Promise<void>
+  /** Hold every waiting job; jobs queued after it still run. */
+  freezeQueue(): Promise<{ message: string; queue: QueueSnapshot }>
+  /** Release every held job, behind the ones still waiting. */
+  unfreezeQueue(): Promise<{ message: string; queue: QueueSnapshot }>
   getQueue(): Promise<QueueSnapshot>
   /** Delete a selection in one request. Partial success is normal — the
    *  ids that would not go come back in `failed`. */

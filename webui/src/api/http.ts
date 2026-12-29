@@ -270,6 +270,10 @@ export const httpClient: ApiClient = {
     await send<unknown>('/jobs/clear')
   },
 
+  freezeQueue: () => send<{ message: string; queue: QueueSnapshot }>('/queue/freeze'),
+
+  unfreezeQueue: () => send<{ message: string; queue: QueueSnapshot }>('/queue/unfreeze'),
+
   async applyPreset(tabKey: string, preset: string) {
     const body = await send<{ values: Record<string, unknown> }>(
       `/schema/${encodeURIComponent(tabKey)}/apply`,

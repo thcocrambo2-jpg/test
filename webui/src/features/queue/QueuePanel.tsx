@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useSchemas } from '@/api/queries'
 import { BESPOKE_TABS } from '@/lib/nav'
 import type { JobMove } from '@/api/types'
-import { isLive, useQueue, waitingLine, type Job } from '@/store/queue'
+import { heldLine, isLive, useQueue, waitingLine, type Job } from '@/store/queue'
 import { Button, EmptyState, ProgressBar, useToast } from '@/components/ui'
 import { cx, relativeTime, useEta } from '@/lib/util'
 import s from './queue.module.css'
@@ -25,6 +25,10 @@ export function QueuePanel() {
   const [open, setOpen] = useState(false)
   const jobs = useQueue((state) => state.jobs)
   const clearFinished = useQueue((state) => state.clearFinished)
+  const frozen = useQueue((state) => state.frozen)
+  const setFrozen = useQueue((state) => state.setFrozen)
+  const toast = useToast()
+  const [freezing, setFreezing] = useState(false)
 
   const live = jobs.filter(isLive)
   const failed = jobs.filter((job) => job.status === 'error' && !job.errorDismissed)
@@ -36,17 +40,39 @@ export function QueuePanel() {
   const running = jobs.filter((job) => job.status === 'running')
   const lanes = [...new Set(jobs.filter((job) => job.status === 'queued').map((job) => job.lane))]
   const finished = jobs.filter((job) => !isLive(job))
+  const heldCount = jobs.filter((job) => job.status === 'queued' && job.held).length
+  const canFreeze = jobs.some((job) => job.status === 'queued' && !job.held && job.lane !== '')
+
+  /* Freeze holds every job waiting now, in every lane; whatever is queued
+   * after it still runs, so an experiment is not interrupted by the pile.
+   * While frozen the button unfreezes. "Run next" on one held row lets
+   * just that job out. See queue.py "Freezing". */
+  function toggleFreeze() {
+    setFreezing(true)
+    void setFrozen(!frozen)
+      .then((message) => {
+        if (message) toast(message)
+      })
+      .finally(() => setFreezing(false))
+  }
 
   return (
     <>
       <button
         type="button"
-        className={cx(s.launcher, live.length > 0 && s.launcherLive)}
+        className={cx(s.launcher, live.length > 0 && s.launcherLive, frozen && s.launcherFrozen)}
         onClick={() => setOpen(true)}
-        aria-label="Open the queue"
+        aria-label={frozen ? 'Open the queue (frozen)' : 'Open the queue'}
+        title={frozen ? `Queue frozen — ${heldCount} job(s) held` : undefined}
       >
-        {live.length > 0 && <span className={s.dot} aria-hidden />}
-        <span className={s.launcherLabel}>Queue</span>
+        {frozen ? (
+          <span className={s.frost} aria-hidden>
+            ❄
+          </span>
+        ) : (
+          live.length > 0 && <span className={s.dot} aria-hidden />
+        )}
+        <span className={s.launcherLabel}>{frozen ? 'Queue frozen' : 'Queue'}</span>
         {live.length > 0 && (
           <span className={cx(s.jobTime, s.launcherLabel)}>{live.length} running</span>
         )}
@@ -61,9 +87,26 @@ export function QueuePanel() {
               <span className={s.panelTitle}>
                 Queue{jobs.length > 0 ? ` · ${jobs.length}` : ''}
               </span>
-              <Button variant="ghost" size="sm" iconOnly onClick={() => setOpen(false)}>
-                ✕
-              </Button>
+              <span className={s.panelHeadActions}>
+                {(frozen || canFreeze) && (
+                  <Button
+                    size="sm"
+                    variant={frozen ? 'primary' : 'ghost'}
+                    disabled={freezing}
+                    onClick={toggleFreeze}
+                    title={
+                      frozen
+                        ? 'Let the held jobs run again, after the ones still waiting'
+                        : 'Hold every waiting job. Jobs you queue after this still run.'
+                    }
+                  >
+                    {frozen ? `▶ Unfreeze (${heldCount})` : '❄ Freeze'}
+                  </Button>
+                )}
+                <Button variant="ghost" size="sm" iconOnly onClick={() => setOpen(false)}>
+                  ✕
+                </Button>
+              </span>
             </header>
 
             <div className={s.list}>
@@ -78,14 +121,39 @@ export function QueuePanel() {
                   {running.map((job) => (
                     <JobRow key={job.id} job={job} onNavigate={() => setOpen(false)} />
                   ))}
-                  {lanes.map((lane) => (
-                    <WaitingLine
-                      key={lane}
-                      line={waitingLine(jobs, lane)}
-                      name={lanes.length > 1 ? (LANE_NAMES[lane] ?? lane) : null}
-                      onNavigate={() => setOpen(false)}
-                    />
-                  ))}
+                  {lanes.map((lane) => {
+                    const name = lanes.length > 1 ? (LANE_NAMES[lane] ?? lane) : null
+                    const line = waitingLine(jobs, lane)
+                    const held = heldLine(jobs, lane)
+                    return (
+                      <div key={lane} className={s.laneGroup}>
+                        {line.length > 0 && (
+                          <WaitingLine
+                            line={line}
+                            name={name}
+                            onNavigate={() => setOpen(false)}
+                          />
+                        )}
+                        {held.length > 0 && (
+                          <>
+                            <div className={s.section}>
+                              <span>
+                                ❄ Frozen{name && <span className={s.laneTag}>{name}</span>}
+                              </span>
+                              <span className={s.sectionHint}>{held.length} held</span>
+                            </div>
+                            {held.map((job) => (
+                              <HeldRow
+                                key={job.id}
+                                job={job}
+                                onNavigate={() => setOpen(false)}
+                              />
+                            ))}
+                          </>
+                        )}
+                      </div>
+                    )
+                  })}
                   {finished.length > 0 && <div className={s.section}>Finished</div>}
                   {finished.map((job) => (
                     <JobRow key={job.id} job={job} onNavigate={() => setOpen(false)} />
@@ -338,6 +406,70 @@ function WaitingRow({
                 ⤒ Run next
               </Button>
             )}
+            <span className={s.spacer} />
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={(event) => {
+                event.stopPropagation()
+                cancel(job.id)
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** A frozen job. No place number and no drag: it is not in the line.
+ *  "Run next" lets this one job out of the freeze, to the front. */
+function HeldRow({ job, onNavigate }: { job: Job; onNavigate: () => void }) {
+  const cancel = useQueue((state) => state.cancel)
+  const move = useQueue((state) => state.move)
+  const toast = useToast()
+  const open = useOpenJob(job, onNavigate)
+
+  return (
+    <div
+      className={cx(s.job, s.jobQueued, s.jobHeld)}
+      role="button"
+      tabIndex={0}
+      aria-label={`${job.tabLabel}, frozen`}
+      onClick={open}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && event.key === 'Enter') open()
+      }}
+    >
+      <div className={s.qRow}>
+        <span className={cx(s.place, s.placeHeld)} aria-hidden>
+          ❄
+        </span>
+        <div className={s.qBody}>
+          <div className={s.jobHead}>
+            <span className={s.jobTab}>{job.tabLabel}</span>
+            <span className={s.jobTime}>
+              {relativeTime(new Date(job.startedAt).toISOString())}
+            </span>
+          </div>
+          {job.prompt && <div className={s.jobPrompt}>{job.prompt}</div>}
+          <div className={s.qActions}>
+            <Button
+              size="sm"
+              variant="ghost"
+              className={s.runNext}
+              title="Unfreeze just this job and run it next"
+              onClick={(event) => {
+                event.stopPropagation()
+                void move(job.id, { to: 'top' }).then((refusal) => {
+                  if (refusal) toast(refusal)
+                })
+              }}
+            >
+              ⤒ Run next
+            </Button>
             <span className={s.spacer} />
             <Button
               size="sm"

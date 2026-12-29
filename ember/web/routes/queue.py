@@ -1,8 +1,8 @@
 """The job queue as the browser sees it: read it, cancel one, move one,
-clear it.
+clear it, freeze it.
 
 Running a job is `ember.generation.queue`'s business, and shaping a
-snapshot into JSON is `common._queue_json`. This is only the four routes.
+snapshot into JSON is `common._queue_json`. This is only the routes.
 """
 
 from fastapi import APIRouter, Body, Depends
@@ -37,6 +37,21 @@ def register(api: APIRouter) -> None:
         message = jobqueue.move(
             job_id, to=body.get("to"),
             before=str(before) if before is not None else None)
+        if message:
+            log.info("Queue: %s", message)
+        return {"message": message, "queue": _queue_json()}
+
+    @api.post("/queue/freeze", dependencies=[Depends(require_auth)])
+    def freeze():
+        """Hold every job waiting now; later jobs still run."""
+        message = jobqueue.freeze()
+        if message:
+            log.info("Queue: %s", message)
+        return {"message": message, "queue": _queue_json()}
+
+    @api.post("/queue/unfreeze", dependencies=[Depends(require_auth)])
+    def unfreeze():
+        message = jobqueue.unfreeze()
         if message:
             log.info("Queue: %s", message)
         return {"message": message, "queue": _queue_json()}

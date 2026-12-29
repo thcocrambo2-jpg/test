@@ -27,6 +27,19 @@
   color: var(--c-accent);
 }
 
+/* Frozen wins over live: a frozen queue with something running is still
+   the thing to notice, because the held jobs will not start by themselves. */
+.launcherFrozen {
+  border-color: var(--c-info-line);
+  background: var(--c-info-soft);
+  color: var(--c-info);
+}
+
+.frost {
+  font-size: 12px;
+  line-height: 1;
+}
+
 /* On a phone the form is full width and its sticky Generate bar ends in the
    same corner, so the pill shrinks to a dot-and-badge circle. The label is
    still there for screen readers through aria-label; the submit bar leaves
@@ -114,6 +127,12 @@
   padding: var(--s-3) var(--s-4);
   border-bottom: 1px solid var(--c-border);
   min-height: var(--h-header);
+}
+
+.panelHeadActions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
 }
 
 .panelTitle {
@@ -435,4 +454,25 @@
   from {
     opacity: 0;
   }
+}
+
+/* One lane's waiting and frozen sections. No box of its own: the rows stay
+   direct flex children of .list, so its spacing is unchanged. */
+.laneGroup {
+  display: contents;
+}
+
+.jobHeld {
+  border-style: dashed;
+  border-color: var(--c-info-line);
+}
+
+.jobHeld .jobTab,
+.jobHeld .jobPrompt {
+  opacity: 0.7;
+}
+
+.placeHeld {
+  color: var(--c-info);
+  background: var(--c-info-soft);
 }

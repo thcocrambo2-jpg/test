@@ -459,10 +459,15 @@ def _failure(status: str, text: str):
 
 def _queue_json() -> dict:
     revision, rows, waiting, running = jobqueue.snapshot()
+    held = sum(1 for row in rows if row.held)
     return {
         "revision": revision,
         "waiting": waiting,
         "running": running,
+        # Frozen exactly while a job is held -- see queue "Freezing".
+        # `waiting` still counts held jobs.
+        "held": held,
+        "frozen": held > 0,
         "jobs": [{
             "id": row.id, "lane": row.lane, "tab": row.tab,
             "tabLabel": row.tab_label, "title": row.title,
@@ -471,6 +476,7 @@ def _queue_json() -> dict:
             "error": _failure(row.status, row.progress),
             "submitted": row.submitted, "place": row.place,
             "revision": row.revision,
+            "held": row.held,
             # Seconds left, or null — see eta.py. Rounded: the browser
             # counts down between snapshots itself.
             "eta": None if row.eta is None else round(row.eta, 1),
