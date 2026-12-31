@@ -105,7 +105,7 @@ Remove "explicit" for clothed clips.
   ```
   grep -iE "glow|shimmer|golden|gold|sharp|crisp|vivid|bounce|reluctant|resigned|blush|flush|pout|bit(e|ing|ten)" videos/<name>.txt
   ```
-- **Dialogue:** Hindi only. Words go only in the soundscape `<d>` lines. The action text says only "says something", never what is said. Each line is spoken once. No line starts with a standalone word.
+- **Dialogue:** Hindi only. Words go only in the soundscape `<d>` lines. Everywhere else, **including the summary**, write only "says something", "whispers something" or "asks something", plus how it's said (low, firm, urgent, half laughing). Never write what is said or what it's about. So not "tells him her sister must never find out", not "asks where she disappeared to", not "explains it would take ten minutes", not "mutters a sorry". (The user caught this in summaries on 2026-12-31.) Each line is spoken once. No line starts with a standalone word.
 - **Lens:** nobody looks into the lens, except in POV, selfie or reel shots. For those, say so explicitly.
 - **Banned refs:** never use the all-fours refs.
 - **Story rule:** Radha doesn't get married in this story.
