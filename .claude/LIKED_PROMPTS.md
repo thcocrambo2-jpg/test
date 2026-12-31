@@ -865,3 +865,37 @@ A silent house late at night, a ceiling fan turning, a wall clock ticking, a lon
 non_diegetic_music:
 A low cello note that softens and lifts into a warm, quiet tone at her smile.
 ```
+
+### Liked 25 (Y233d_bday_hall_cry_P4, 2026-12-31)
+
+> yeah this one was good. (filmy, the Y173 three-shot shape plus one 1 s reaction cut)
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png", "refs/radha_nude_back.png", "refs/radha_nipple.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1>, whose naked body from the front is in <Picture 2>, whose naked body from behind is in <Picture 3> and whose bare breasts and nipples are in <Picture 4>, used for her bare body and shape, never as frames or shots.
+<Subject 2> is her aunt, described in words only.
+<Subject 3> is a family friend in his late twenties staying the night, described in words only.
+
+summary:
+[reference generation] The target video is a 16:9 landscape sequence of four shots late at night, continuing straight on: <Subject 1>, still naked and in a panic, runs out of the bedroom into the hall where her aunt and a guest staying the night sit up with tea; she cries out, pointing back toward the bedroom; the young guest's mouth falls open; held on her face, she reads their shocked stares, follows them down to herself, and realises she is naked.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, makeup smudged, eyes wet; straight black hair cut in a sleek, shoulder-length lob, messy; nose stud and skin tone as in <Picture 1>; a petite, slim build, completely naked, her own natural body exactly as in <Picture 2> from the front and <Picture 3> from behind, her breasts and nipples exactly as in <Picture 4>; the thin silver anklet with tiny bells on one ankle; barefoot.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 44: a warm, round face, hair in a low bun with a little grey, a small red bindi; in a cotton nightgown with a shawl, a cup of tea in her hand.
+<Subject 3> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man in his late twenties, slim, short hair, glasses, in a t-shirt and track pants, sitting on the sofa with a plate of leftover cake.
+
+detailed_description:
+The target video is a live-action, cinematic, explicit 16:9 landscape film in 4 shots, lit by the warm light of two lamps in the living room late at night, the leftover birthday balloons and banner still up, a sofa and armchairs with a few guests, cups of tea and the remains of the cake on the coffee table, a corridor leading off to the bedrooms, low contrast, muted warm colours, very shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic anatomy and motion, natural human behaviour; the camera is always gently moving, handheld and floating, like a prestige drama. Faces are exactly as in their pictures in every shot, never changing. Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:03. 16:9 medium shot from behind and to one side at standing shoulder height, following her down the corridor, the warm-lit hall with the sofa and the guests ahead of her: she runs barefoot out of the bedroom and down the corridor, completely naked, her hair wild, the anklet bells jangling. The camera floats after her, handheld and quick.
+[Shot 2] 00:03–00:05. 16:9 medium close-up from a slight three-quarter angle just below her eye level as she stops at the edge of the hall: breathless, her eyes wet, she cries out, pointing back toward the bedroom with a shaking hand, her chin trembling. The camera floats gently, drifting in.
+[Shot 3] 00:05–00:06. 16:9 close shot of the young man in glasses on the sofa at his eye level: a forkful of cake frozen in front of him; his mouth falls slowly open and the fork drops onto the plate. The camera drifts slightly.
+[Shot 4] 00:06–00:10. 16:9 close shot over her aunt's shoulder onto her face, the aunt's shawl and bun a blurred shape filling the right edge of the frame, her face slightly left of centre, framed from the top of her head to her collarbones, the camera never stops moving: a constant, gentle handheld float with a slow push in, at her eye level, the lens slightly long: the silence lands; her eyes move from her aunt to the young man and back; her brows draw together a fraction as she reads their faces; then her eyes follow their stares down to herself; a beat; her breath catches in a small gasp, her face crumples between fear and embarrassment, her arms come up and cross over her chest, and she turns half away, her eyes dropping to the floor.
+
+overall_soundscape:
+A quiet house late at night, a door banging against the wall, bare feet running on tiles, anklet bells jangling, her panicked cry, then dead silence, a fork clattering onto a plate, her sudden gasp. (S1) cries out loud, breathless and scared, <d>[Hindi] Kuch ho gaya uncle ko... woh uth nahi rahe!</d>
+
+non_diegetic_music:
+Silence, then a single low, tense string hit as everyone freezes.
+```
