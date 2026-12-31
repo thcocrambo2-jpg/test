@@ -651,3 +651,155 @@ A silent house late at night, a ceiling fan turning, a wall clock ticking, their
 non_diegetic_music:
 A low, tense, slow cello note.
 ```
+
+### Liked 18 (Y173_diwali_return_D, 2026-12-31)
+
+> this was awesome. (filmy style)
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>; <Picture 2> only shows her body, used only as a reference for her shape and proportions, never as a framing or a shot; in the video she is fully dressed.
+<Subject 2> is Mr. Kapoor, an older family friend and retired physiotherapist, not a relative, described in words only.
+<Subject 3> is an aunty in her fifties at the party, described in words only.
+
+summary:
+[reference generation] The target video is a 16:9 landscape sequence of three shots back at the warm Diwali party, a little later: <Subject 1>, dressed again in her lehenga, walks back into the hall a little stiffly, sore, and sits down very carefully with a tiny wince she tries to hide; an aunty asks where she disappeared to, and while she answers lightly, her eyes drift across the room to <Subject 2>, who is back among the guests, and a small, guilty smile gives her away.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, soft kajal, a small black bindi; long, straight black hair, centre-parted, open and falling over her shoulders, a little less neat than before, smoothed back in a hurry; nose stud and skin tone as in <Picture 1>; her body with the shape and proportions of <Picture 2>; in a pastel mint lehenga with a fitted, short-sleeved embroidered blouse that leaves her back bare above a low string tie, and a sheer dupatta over one arm; small jhumka earrings and glass bangles.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man of 62: a lean, tall build, a trimmed grey beard and swept-back grey hair, reading glasses pushed up on his head, a kind, lined face, calm, unhurried manner; in a cream kurta with a grey Nehru jacket.
+<Subject 3> (appears in [Shot 3]): fully_preserved - an adult woman in her fifties in a bright magenta silk saree, hair in a bun, a plate of sweets in her hand, soft at the edge of the frame.
+
+detailed_description:
+The target video is a live-action, cinematic 16:9 landscape film in three shots, 
+[Shot 1] 00:00–00:03. 16:9 medium shot from behind and to one side at standing shoulder height, the party crowd and fairy lights ahead of her: she walks back into the hall, a touch slower and stiffer than before, her steps careful, one hand drifting discreetly to the small of her back and away again as she smooths her lehenga and dupatta. The camera floats after her, handheld, drifting slowly closer.
+[Shot 2] 00:03–00:06. 16:9 medium close-up from a slight three-quarter angle just below her eye level: she reaches a chair and lowers herself onto it very carefully; the moment she sits, a tiny wince flickers across her face, her eyes squeezing for a fraction of a second, her lips pressing together; she breathes out through her nose, shifts her weight onto one hip, and composes her face into a calm, polite smile. The camera floats gently, drifting in.
+[Shot 3] 00:06–00:10. 16:9 close shot over the aunty's shoulder onto her face, the aunty's magenta saree and bun a blurred shape filling the right edge of the frame, her face slightly left of centre, framed from the top of her head to her collarbones, the camera never stops moving: a constant, gentle handheld float with a slow push in, at her eye level, the lens slightly long: the aunty asks her something; she answers lightly, a small easy laugh, a little too quick; then mid-sentence her eyes drift past the aunty across the room and settle on someone, a beat; her brows lift a fraction, a small, guilty smile tugs at one corner of her mouth, she drops her eyes, tucks her hair behind her ear, and looks back at the aunty, still smiling, caught.
+
+overall_soundscape:
+A warm Diwali party, a murmur of guests, laughter, crackers bursting outside, a film song playing from a speaker, bangles clinking, the soft creak of a chair. (S3) asks, curious, <d>[Hindi] Kahan gayab ho gayi thi tu? Dhoondh rahe the sab.</d> (S1) answers lightly, with a small laugh, <d>[Hindi] Kandhe mein dard tha, Kapoor uncle ne theek kar diya.</d>
+
+non_diegetic_music:
+A soft, warm, slow piano theme with a faint string pad, a single playful note at her smile.
+```
+
+### Liked 19 (Y174_night_promise, 2026-12-31)
+
+> this was awesome. (filmy style)
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png", "refs/vikram_face.png", "refs/vikram_full_pick.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>; <Picture 2> only shows her body, used only as a reference for her shape and proportions, never as a framing or a shot; in the video she is fully dressed.
+<Subject 2> is the man whose face is in <Picture 3> and whose figure is in <Picture 4>.
+
+summary:
+[reference generation] The target video is a 16:9 landscape sequence of two close shots continuing straight on late at night on the sofa: still smiling, caught, <Subject 1> gives in, but leans close and makes <Subject 2> swear in a whisper that her sister must never, ever find out, or she'll kill her; he promises, and she searches his face to believe him.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, light kajal, a small red bindi; long, straight black hair pulled back into a low, loose ponytail, a few strands by her face; nose stud and skin tone as in <Picture 1>; her body with the shape and proportions of <Picture 2>; in a simple dark green cotton saree with a plain chocolate-brown blouse, the pallu over her shoulder; small jhumka earrings and a thin chain.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man of 36: face, beard and hair exactly as in <Picture 3>; build as in <Picture 4>; in a pale grey formal shirt, the top button open, sleeves rolled to the forearm, his phone in his hand.
+
+detailed_description:
+The target video is a live-action, cinematic 16:9 landscape film in two close shots, lit dim and low-key: the room in muted olive-green and grey-brown shadow, a single warm practical lamp off to one side giving a soft, warm key on their faces and skin, the far side of each face falling into soft shadow, a dark wooden cabinet, a curtained window and the edge of a green wall soft and out of focus behind, low contrast, muted greens and warm skin tones, very shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic motion, natural human behaviour. Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:06. 16:9 close shot over his shoulder onto her face, his pale shirt and shoulder a blurred shape filling the right third of the frame, her face left of centre, framed from her head to her chest, the camera never stops moving: a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long: her guilty smile fades into something serious again; she leans in closer, her eyes holding his, and whispers something urgent, her brows drawn together a fraction; she glances once toward the dark corridor and back, then holds up a finger between them, her lips pressed together, waiting, her eyes searching his face.
+[Shot 2] 00:06–00:10. 16:9 reverse close shot over her shoulder onto his face, her dark hair and ponytail a blurred shape at the left edge, the camera never stops moving: a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long: he holds her eyes, calm, and gives a small, slow nod, saying something low; the faintest warm smile touches his mouth as he takes her raised finger gently in his hand.
+
+overall_soundscape:
+A silent house late at night, a ceiling fan turning, a wall clock ticking, their low, hushed whispers. (S1) whispers urgently, <d>[Hindi] Theek hai... par Didi ko kabhi pata nahi chalna chahiye. Woh mujhe maar dalegi. Pakka promise?</d> (S2) says quietly, <d>[Hindi] Pakka promise.</d>
+
+non_diegetic_music:
+A low cello note, tense, softening at the end.
+```
+
+### Liked 20 (Y175_night_turn_hair, 2026-12-31)
+
+> this was awesome. (filmy style)
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png", "refs/vikram_face.png", "refs/vikram_full_pick.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>; <Picture 2> only shows her body, used only as a reference for her shape and proportions, never as a framing or a shot; in the video she is fully dressed.
+<Subject 2> is the man whose face is in <Picture 3> and whose figure is in <Picture 4>.
+
+summary:
+[reference generation] The target video is a 16:9 landscape single long close shot continuing straight on late at night on the sofa: <Subject 1> turns around where she sits so her back is to <Subject 2>, facing the camera's side, and slowly moves her ponytail over one shoulder, baring the back of her neck to him, her face seen from the front, quiet, nervous and wanting.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, light kajal, a small red bindi; long, straight black hair pulled back into a low, loose ponytail, a few strands by her face; nose stud and skin tone as in <Picture 1>; her body with the shape and proportions of <Picture 2>; in a simple dark green cotton saree with a plain chocolate-brown blouse, the pallu over her shoulder; small jhumka earrings and a thin chain.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man of 36: face, beard and hair exactly as in <Picture 3>; build as in <Picture 4>; in a pale grey formal shirt, the top button open, sleeves rolled to the forearm, his phone in his hand.
+
+detailed_description:
+The target video is a live-action, cinematic 16:9 landscape film in a single long close shot, lit dim and low-key: the room in muted olive-green and grey-brown shadow, a single warm practical lamp off to one side giving a soft, warm key on their faces and skin, the far side of each face falling into soft shadow, a dark wooden cabinet, a curtained window and the edge of a green wall soft and out of focus behind, low contrast, muted greens and warm skin tones, very shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic motion, natural human behaviour. Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:10. 16:9 close shot from the front of her, at her eye level, framed from her head to her chest, him close behind her a soft, out-of-focus shape over her shoulder, the camera never stops moving: a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long: she shifts on the sofa and turns around so her back is to him, settling with her knees together, her eyes lowered; a slow breath; she lifts her hand and draws her ponytail over one shoulder, slowly, baring the side and back of her neck to him; her eyes stay down, her lips part a little, she swallows; a small, nervous smile flickers and fades; her eyes lift halfway to somewhere past the camera, then close for a moment as she feels his breath near her neck.
+
+overall_soundscape:
+A silent house late at night, a ceiling fan turning, a wall clock ticking, the soft creak of the sofa, the rustle of her saree, her slow, unsteady breath. No words at all.
+
+non_diegetic_music:
+A low, warm cello note.
+```
+
+### Liked 21 (Y176_night_neck_pallu, 2026-12-31)
+
+> this was awesome. (filmy style)
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png", "refs/vikram_face.png", "refs/vikram_full_pick.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>; <Picture 2> only shows her body, used only as a reference for her shape and proportions, never as a framing or a shot; in the video she is fully dressed.
+<Subject 2> is the man whose face is in <Picture 3> and whose figure is in <Picture 4>.
+
+summary:
+[reference generation] The target video is a 16:9 landscape sequence of two close shots continuing straight on late at night on the sofa: from behind, <Subject 2> breathes in the scent of <Subject 1>'s bare neck, slides her pallu off her shoulder to show her blouse, and cups her breasts through it slowly, gracefully; she leans back into him, eyes closed, and whispers, uncertain, whether they really should, without stopping him.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, light kajal, a small red bindi; long, straight black hair pulled back into a low, loose ponytail, a few strands by her face; nose stud and skin tone as in <Picture 1>; her body with the shape and proportions of <Picture 2>; in a simple dark green cotton saree with a plain chocolate-brown blouse, the pallu over her shoulder; small jhumka earrings and a thin chain.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man of 36: face, beard and hair exactly as in <Picture 3>; build as in <Picture 4>; in a pale grey formal shirt, the top button open, sleeves rolled to the forearm, his phone in his hand.
+
+detailed_description:
+The target video is a live-action, cinematic 16:9 landscape film in two close shots, lit dim and low-key: the room in muted olive-green and grey-brown shadow, a single warm practical lamp off to one side giving a soft, warm key on their faces and skin, the far side of each face falling into soft shadow, a dark wooden cabinet, a curtained window and the edge of a green wall soft and out of focus behind, low contrast, muted greens and warm skin tones, very shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic motion, natural human behaviour. Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:05. 16:9 close shot from the front of her, at her eye level, framed from her head to her chest, his face close behind her at her neck, out of focus, the camera never stops moving: a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long: he leans in and breathes in slowly along the side of her neck, his nose just touching her skin below her ear; her eyes close, her lips part, a shiver she can't hide; his hand comes up to her shoulder and slowly slides the pallu off it, the dark green cotton falling away to her lap, her chocolate-brown blouse bare.
+[Shot 2] 00:05–00:10. 16:9 close shot from the front of her, slightly lower, framed from her chin to her waist with her face at the top of the frame, the camera never stops moving: a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long: his hands come round from behind and cup her breasts through the blouse, slowly, gently, squeezing softly; she leans back against his chest, eyes still closed, her brows drawing together a fraction, her hand resting on his wrist but not pulling it away; she turns her face a little toward him and whispers something, uncertain, then lets out a slow, shaky breath.
+
+overall_soundscape:
+A silent house late at night, a ceiling fan turning, a wall clock ticking, his slow breath at her neck, the soft fall of cotton, her unsteady breathing. (S1) whispers, uncertain, eyes closed, <d>[Hindi] Jiju... hum sach mein yeh kar rahe hain?</d>
+
+non_diegetic_music:
+A low cello note warming into a slow, soft string line.
+```
+
+### Liked 22 (Y177_night_blouse_off, 2026-12-31)
+
+> this was awesome. (filmy style)
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png", "refs/vikram_face.png", "refs/vikram_full_pick.png", "refs/radha_nipple.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose naked body is in <Picture 2>, used for her bare body and shape, never as a framing or a shot, and whose bare breasts and nipples are in <Picture 5>.
+<Subject 2> is the man whose face is in <Picture 3> and whose figure is in <Picture 4>.
+
+summary:
+[reference generation] The target video is a 16:9 landscape sequence of two close shots continuing straight on late at night on the sofa: from behind, <Subject 2> undoes the hooks down the front of <Subject 1>'s blouse one by one with both hands and draws it off her shoulders the way it really comes off, leaving her topless; she lets him, eyes closed, still whispering whether they should, her body answering for her.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, light kajal, a small red bindi; long, straight black hair pulled back into a low, loose ponytail, a few strands by her face; nose stud and skin tone as in <Picture 1>; her own natural body exactly as in <Picture 2>, her breasts and nipples exactly as in <Picture 5> once the blouse comes off; in a simple dark green cotton saree, the pallu already fallen to her lap, and a plain chocolate-brown blouse fastened with hooks down the front, no bra under it; small jhumka earrings and a thin chain.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man of 36: face, beard and hair exactly as in <Picture 3>; build as in <Picture 4>; in a pale grey formal shirt, the top button open, sleeves rolled to the forearm, his phone set aside.
+
+detailed_description:
+The target video is a live-action, cinematic, explicit 16:9 landscape film in two close shots, lit dim and low-key: the room in muted olive-green and grey-brown shadow, a single warm practical lamp off to one side giving a soft, warm key on their faces and skin, the far side of each face falling into soft shadow, a dark wooden cabinet, a curtained window and the edge of a green wall soft and out of focus behind, low contrast, muted greens and warm skin tones, very shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic motion, natural human behaviour. Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:05. 16:9 close shot from the front of her, at her eye level, framed from her head to her waist, his face soft at her neck behind her, the camera never stops moving: a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long: his hands find the top hook of her blouse between her breasts and undo it, then the next, and the next, working down, the blouse parting a little more with each one; she watches his hands with lowered eyes, her lips parted, her breath catching; her hand rises as if to stop him, hovers over his, then drops back to her lap.
+[Shot 2] 00:05–00:10. 16:9 close shot from the front of her, at her eye level, framed from her head to her waist, the camera never stops moving: a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long: with the last hook undone he takes the open blouse at both shoulders and draws it back and down off her arms; she slips her arms out one at a time and it falls behind her; her bare breasts are uncovered in the warm lamp light; she closes her eyes, a small crease between her brows, whispers something, half a question, then leans back against him with a slow, shaky breath, her head resting on his shoulder.
+
+overall_soundscape:
+A silent house late at night, a ceiling fan turning, a wall clock ticking, the tiny clicks of blouse hooks coming undone, the soft rustle of cotton sliding off skin, her unsteady breathing. (S1) whispers, half a question, <d>[Hindi] Humein... rukna chahiye na?</d>
+
+non_diegetic_music:
+A slow, soft string line, low and warm.
+```
