@@ -13,3 +13,11 @@
 7. **Change anything the rules forbid**, such as a relative as the partner, sindoor, or a real person's photo used as a ref.
 
 Liked examples: `tmp/story2/videos/Y165_diwali_open_A2.txt` and `Y166_diwali_longtake_B2.txt` (also in LIKED_PROMPTS.md).
+
+## Review loop (learned on Y167 → Y171/Y172)
+
+- **How to review:** when the user asks for a review, find only that clip in the gallery with `GET /gallery?kind=video&q=<a unique phrase from its prompt>` and download it to `tmp/story2/review/`. Make a 4 fps contact sheet, judge it, then delete `review/`. Never delete anything on the pod.
+- **Don't cram the montage.** Eight cuts in 10 s made her face change between shots and opened on a shot that wasn't in the prompt. Use at most three shots per 5 s clip and split the montage into several 5 s clips instead.
+- **Fix the first frame:** "The very first frame is already this shot: …", and add "Her face is exactly the face in <Picture 1> in every shot, never changing."
+- **Show her face at least once per clip,** and don't repeat the same back close-up.
+- **Check copied wording.** "His dark hands" carried over from the Morocco prompt made an older Indian man's hands dark and young. Describe the partner's hands to match him: "older, wrinkled, wheat-brown, grey hair on the forearms".
