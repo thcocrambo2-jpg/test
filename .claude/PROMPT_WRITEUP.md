@@ -10,7 +10,9 @@ Saved styles (blue hour, cinematic, Nolan and the rest) are listed in [INDEX.md]
 2. **Copy the style of the prompts in [LIKED_PROMPTS.md](LIKED_PROMPTS.md).** Part 1 holds the four old prompts the user gave as the model. Part 2 holds every prompt the user later said they liked, with their comment. If clips start to drift, reread both files before writing the next one.
 3. **Only the refs that the shot shows**, usually 3–5. Never all 9.
 4. **No long rule blocks.** No hair-lock paragraph, no body-shape breakdown, no dialogue-rules paragraph. Describe the shot in plain words.
-5. **Print the whole prompt and check it before queueing** (see "Before queueing" at the end).
+5. **Always include her naked front ref for body shape** (`radha_nude_front.png`, `anjana_nude_front.png`, `meenakshi_nude_front.png`) in every clip of a woman, even face-only close-ups and clothed clips. Label it "used only as a reference for her shape and proportions, never as a framing or a shot", and add "in the video she is fully dressed" when she is. The user asked for this on 2026-12-31.
+6. **Random seed stays on** unless the user names a seed, or asks for "same seed", in that same request.
+7. **Print the whole prompt and check it before queueing** (see "Before queueing" at the end).
 
 These are the rules for writing a Radha R2V clip prompt. They were confirmed on 2026-12-30: after the switch from the `story_gen.py` generator to short hand-written prompts, the user said the new clips "look good".
 
