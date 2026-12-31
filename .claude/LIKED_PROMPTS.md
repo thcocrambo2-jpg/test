@@ -561,3 +561,63 @@ A quiet house late at night, a ceiling fan turning, the bed creaking hard and fa
 non_diegetic_music:
 A pulsing, heavy, low bass beat that drives with her rhythm.
 ```
+
+### Liked 15 (Y165_diwali_open_A2, 2026-12-31)
+
+> these came out good so far.
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png"]`. Recreated from a reference video: the same camera movement, lighting, angles and long held reaction takes.
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>; <Picture 2> only shows her body, used only as a reference for her shape and proportions, never as a framing or a shot; in the video she is fully dressed.
+<Subject 2> is Mr. Kapoor, an older family friend and retired physiotherapist, not a relative, described in words only.
+
+summary:
+[reference generation] The target video is a 16:9 landscape sequence of three shots at a warm Diwali party in a family friend's home at night: <Subject 1>, in a pastel lehenga, chats brightly with <Subject 2>, the host; he notices her rubbing her stiff shoulder and quietly offers to work the knot out, and the long, held close-up on her face shows her surprise and curiosity growing.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, soft kajal, a small black bindi; long, straight black hair, centre-parted, open and falling over her shoulders; nose stud and skin tone as in <Picture 1>; her body with the shape and proportions of <Picture 2>; in a pastel mint lehenga with a fitted, short-sleeved embroidered blouse that leaves her back bare above a low string tie, and a sheer dupatta over one arm; small jhumka earrings and glass bangles.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man of 62: a lean, tall build, a trimmed grey beard and swept-back grey hair, reading glasses pushed up on his head, a kind, lined face, calm, unhurried manner; in a cream kurta with a grey Nehru jacket.
+
+detailed_description:
+The target video is a live-action, cinematic 16:9 landscape film in three shots, lit by warm, soft tungsten party light with a peach-orange tone, a soft warm key on her face from the front and one side, gentle fill so her face is evenly lit with soft shadows under her cheekbones, a faint warm rim on her hair from the fairy lights behind, rows of warm fairy lights and orange flower garlands in big round bokeh behind her, guests moving soft and out of focus, low contrast, muted warm colours, very shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic motion, natural human behaviour; the camera is always gently moving, handheld and floating, like a prestige drama. Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:03. 16:9 medium close-up of her from a slight three-quarter angle just below her eye level, framed from her head to her chest, fairy-light bokeh filling the background: she talks brightly, a big, warm, easy smile, her head moving naturally as she speaks, then she rolls one shoulder and rubs the side of her neck with her fingertips mid-sentence. The camera floats gently, handheld, drifting slowly closer.
+[Shot 2] 00:03–00:05. 16:9 medium two-shot from behind her at standing shoulder height, her bare back in the backless blouse and her long hair filling the left half of the frame, <Subject 2> facing her at the right, the decorated room and garlands behind him: he looks at her shoulder and says something, gesturing lightly toward it. The camera drifts slowly sideways around them, handheld.
+[Shot 3] 00:05–00:10. 16:9 close shot over his shoulder onto her face, his grey hair and jacket a dark, blurred shape filling the right edge of the frame, her face slightly left of centre, framed from the top of her head to her collarbones, the camera never stops moving: a constant, gentle handheld float, drifting and breathing slightly, with a slow arc around her and a slow push in toward her face, at her eye level, the lens slightly long: she listens; her smile fades to polite attention, her eyes move between his eyes, her brows lift a fraction in surprise, her lips part slightly as if to answer, then she glances down and to the side for a moment, thinking, and back up to him.
+
+overall_soundscape:
+A warm Diwali party, a murmur of guests, laughter, distant crackers outside, a film song playing softly from a speaker, bangles clinking. (S1) says brightly, laughing, <d>[Hindi] Bilkul, main yahi toh bata rahi thi.</d> (S2) says gently, <d>[Hindi] Kandha jakda hua hai tumhara. Das minute do, theek kar dunga.</d>
+
+non_diegetic_music:
+A soft, warm, slow piano theme with a faint string pad.
+```
+
+### Liked 16 (Y166_diwali_longtake_B2, 2026-12-31)
+
+> these came out good so far.
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png"]`. Recreated from a reference video: the same camera movement, lighting, angles and long held reaction takes.
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>; <Picture 2> only shows her body, used only as a reference for her shape and proportions, never as a framing or a shot; in the video she is fully dressed.
+<Subject 2> is Mr. Kapoor, an older family friend and retired physiotherapist, not a relative, described in words only.
+
+summary:
+[reference generation] The target video is a 16:9 landscape single shot continuing straight on at the warm Diwali party: one long, held close-up over <Subject 2>'s shoulder on the face of <Subject 1> as he explains, calmly, that it would only take ten minutes in the quiet room upstairs; her face moves through surprise, a small amused smile, doubt and hesitation, and ends on a searching question.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, soft kajal, a small black bindi; long, straight black hair, centre-parted, open and falling over her shoulders; nose stud and skin tone as in <Picture 1>; her body with the shape and proportions of <Picture 2>; in a pastel mint lehenga with a fitted, short-sleeved embroidered blouse that leaves her back bare above a low string tie, and a sheer dupatta over one arm; small jhumka earrings and glass bangles.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man of 62: a lean, tall build, a trimmed grey beard and swept-back grey hair, reading glasses pushed up on his head, a kind, lined face, calm, unhurried manner; in a cream kurta with a grey Nehru jacket.
+
+detailed_description:
+The target video is a live-action, cinematic 16:9 landscape film in a single shot, lit by warm, soft tungsten party light with a peach-orange tone, a soft warm key on her face from the front and one side, gentle fill so her face is evenly lit with soft shadows under her cheekbones, a faint warm rim on her hair from the fairy lights behind, rows of warm fairy lights and orange flower garlands in big round bokeh behind her, guests moving soft and out of focus, low contrast, muted warm colours, very shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic motion, natural human behaviour; the camera is always gently moving, handheld and floating, like a prestige drama. Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:10. 16:9 close shot over his shoulder onto her face, his grey hair and jacket a dark, blurred shape filling the right edge of the frame, her face slightly left of centre, framed from the top of her head to her collarbones, the camera never stops moving: a constant, gentle handheld float, drifting and breathing slightly, with a slow arc around her and a slow push in toward her face, at her eye level, the lens slightly long: she listens to him, her eyes holding on his; a small, amused smile tugs at one corner of her mouth and she gives a soft half laugh, saying his name lightly; then the smile fades as she takes in what he means, her eyes dart once toward the party behind her and back, her brows draw together a fraction, her lips press together, she swallows; finally she tilts her head very slightly and asks him something quietly, her eyes searching his face, a hint of nervous curiosity under the doubt.
+
+overall_soundscape:
+A warm Diwali party, a murmur of guests, laughter, distant crackers outside, a film song playing softly, bangles clinking. (S1) says lightly, half laughing, <d>[Hindi] Kapoor uncle, aap bhi na.</d> (S1) asks quietly, searching his face, <d>[Hindi] Matlab abhi? Upar? Aapko pakka yakeen hai?</d>
+
+non_diegetic_music:
+A soft, slow piano theme with a faint, tense string pad.
+```
