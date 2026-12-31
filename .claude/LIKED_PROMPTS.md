@@ -836,3 +836,32 @@ A warm Diwali party, a murmur of guests, laughter, a film song from a speaker, t
 non_diegetic_music:
 The warm piano theme stops on one held note, a low, tense string swells under it.
 ```
+
+### Liked 24 (Y169_night_smile_B2, 2026-12-31)
+
+> these are also good ones. just reminding u. the face. mannerism etc. shots etc
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png", "refs/vikram_face.png", "refs/vikram_full_pick.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>; <Picture 2> only shows her body, used only as a reference for her shape and proportions, never as a framing or a shot; in the video she is fully dressed.
+<Subject 2> is the man whose face is in <Picture 3> and whose figure is in <Picture 4>.
+
+summary:
+[reference generation] The target video is a 16:9 landscape single long close shot continuing straight on late at night on the sofa: held on the face of <Subject 1>, who tries to keep a serious face under <Subject 2>'s steady look, fails, and breaks into a slow, guilty, helpless smile.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, light kajal, a small red bindi; long, straight black hair pulled back into a low, loose ponytail, a few strands by her face; nose stud and skin tone as in <Picture 1>; her body with the shape and proportions of <Picture 2>; in a simple dark green cotton saree with a plain chocolate-brown blouse, the pallu over her shoulder; small jhumka earrings and a thin chain.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man of 36: face, beard and hair exactly as in <Picture 3>; build as in <Picture 4>; in a pale grey formal shirt, the top button open, sleeves rolled to the forearm, his phone in his hand.
+
+detailed_description:
+The target video is a live-action, cinematic 16:9 landscape film in a single long close shot, lit dim and low-key: the room in muted olive-green and grey-brown shadow, a single warm practical lamp off to one side giving a soft, warm key on their faces and skin, the far side of each face falling into soft shadow, a dark wooden cabinet, a curtained window and the edge of a green wall soft and out of focus behind, low contrast, muted greens and warm skin tones, very shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic motion, natural human behaviour. Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:10. 16:9 close shot over his shoulder onto her face, his pale shirt and shoulder a blurred shape filling the right third of the frame, her face left of centre, framed from her head to her chest, the camera never stops moving: a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long: she holds his eyes with a serious, stubborn face, lips pressed together; a long beat; her jaw tightens, she swallows, her eyes flick down to the phone and back; the corner of her mouth twitches; she tries to press it flat, fails, and a slow, guilty, helpless smile spreads, her eyes dropping, her shoulders loosening, a soft laugh through her nose; she lifts her eyes back to his from under her lashes, still smiling, caught.
+
+overall_soundscape:
+A silent house late at night, a ceiling fan turning, a wall clock ticking, a long silence, then her soft laugh through her nose. No words at all.
+
+non_diegetic_music:
+A low cello note that softens and lifts into a warm, quiet tone at her smile.
+```

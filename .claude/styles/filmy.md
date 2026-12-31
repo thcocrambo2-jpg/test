@@ -20,6 +20,17 @@
 
 A note on Y173: its light sentence got dropped by a copy slip, so it ran with no lighting line at all and still came out well. In new clips, still write the light line from point 5.
 
+## The face and mannerism vocabulary (from the liked long takes Y166, Y169, Y165)
+
+The user flagged these three as the standard for face, mannerisms and shots. The single 10 s over-the-shoulder take (Y166, Y169) is the strongest form. Build the take as a chain of 6–8 tiny beats from this vocabulary:
+- **Eyes:** holding his; moving between his eyes; a dart toward the party, corridor or door and back; flicking down to an object (the phone) and back; dropping; lifting back "from under her lashes".
+- **Brows:** drawing together "a fraction"; lifting "a fraction" in surprise.
+- **Mouth:** lips pressed together; lips parting "as if to answer"; the corner of her mouth twitching; trying to press it flat and failing; a smile that "tugs at one corner" and fades, or spreads "slow, guilty, helpless".
+- **Body:** a swallow; her jaw tightening; her shoulders loosening; a very slight head tilt; tucking her hair behind her ear.
+- **Sound beats:** a soft half laugh; "a soft laugh through her nose"; saying his name lightly.
+
+Order the beats as a turn: hold → crack → break (Y169: serious → twitch → helpless smile), or listen → amused → doubt → question (Y166). Speech stays as "says something" or "asks something quietly" plus the manner.
+
 ## Shot structure (the Y173 shape; corrected 2026-12-31)
 
 The liked clips are NOT chopped into many pieces. A good 10 s filmy clip is three shots, at most four:
