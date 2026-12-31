@@ -20,6 +20,16 @@
 
 A note on Y173: its light sentence got dropped by a copy slip, so it ran with no lighting line at all and still came out well. In new clips, still write the light line from point 5.
 
+## Cutting rhythm (the user's correction, 2026-12-31)
+
+The liked clips cut. They don't play as two or three medium shots each with one action. For any dramatic or reactive moment, build 10 s from **5–6 short close shots** (at most 3 per 5 s):
+- her face carrying the beat (a tight close-up, or over the shoulder)
+- a tight insert of a detail (a hand, her fingers under his nose, the anklet, a fork dropping)
+- the other person's reaction in their own close-up
+- back to her face for the turn
+
+Use a wide or medium shot only for a single quick geography beat (a door bursting open, someone walking in), and never for more than 2 s. Examples: Y232b (trying to wake him) and Y233b (the hall reaction), rebuilt this way after Y232 and Y233 came out too wide.
+
 ## Shot library (every angle and move used in the liked clips)
 
 Copy these lines as they are; each one names the framing, the angle, the height and the move.
