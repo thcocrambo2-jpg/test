@@ -20,6 +20,39 @@
 
 A note on Y173: its light sentence got dropped by a copy slip, so it ran with no lighting line at all and still came out well. In new clips, still write the light line from point 5.
 
+## Shot library (every angle and move used in the liked clips)
+
+Copy these lines as they are; each one names the framing, the angle, the height and the move.
+
+**Dialogue and reactions**
+- **Over the shoulder on her:** "16:9 close shot over his shoulder onto her face, his shirt and shoulder a blurred shape filling the right third of the frame, her face left of centre, framed from her head to her chest" (or "from the top of her head to her collarbones"). Move: "a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long".
+- **Reverse over the shoulder on him:** "16:9 reverse close shot over her shoulder onto his face, her dark hair and ponytail a blurred shape at the left edge". Same float.
+- **Over a third person's shoulder:** "close shot over the aunty's shoulder onto her face, the aunty's saree and bun a blurred shape filling the right edge of the frame". Same float. This is the way to show a reaction to someone else in the room.
+- **Medium close-up opener:** "16:9 medium close-up of her from a slight three-quarter angle just below her eye level, framed from her head to her chest, bokeh filling the background". Move: "The camera floats gently, handheld, drifting slowly closer."
+
+**Establishing and movement**
+- **Two-shot from behind her:** "16:9 medium two-shot from behind her at standing shoulder height, her bare back and long hair filling the left half of the frame, him facing her at the right, the room behind him". Move: "The camera drifts slowly sideways around them, handheld."
+- **Following her walk:** "16:9 medium shot from behind and to one side at standing shoulder height, the crowd and lights ahead of her". Move: "The camera floats after her, handheld, drifting slowly closer."
+- **Sitting down or a small action:** "16:9 medium close-up from a slight three-quarter angle just below her eye level". Move: "The camera floats gently, drifting in."
+
+**Him behind her (seduction)**
+- **Front view, him blurred behind:** "16:9 close shot from the front of her, at her eye level, framed from her head to her chest, him close behind her a soft, out-of-focus shape over her shoulder", with the float and push-in.
+- **Front view, a little lower, for hands on her body:** "16:9 close shot from the front of her, slightly lower, framed from her chin to her waist with her face at the top of the frame". Same float. Her face stays in the frame while his hands work.
+- **Front view, head to waist, for undressing:** "16:9 close shot from the front of her, at her eye level, framed from her head to her waist, his face soft at her neck behind her".
+
+**Intimate (amber lamp)**
+- **Along her back:** "16:9 close shot along her bare, oiled back from beside the bed, at mattress height… the lamp soft at the back of the frame". Move: "The camera glides slowly up her back with his hands."
+- **Face on the pillow:** "16:9 close shot of her face resting sideways on her folded arms on the pillow, warm light on her cheek". Move: "The camera floats slowly closer."
+- **Hands from above:** "16:9 close shot from above of his hands sliding down to the curve of her lower back". Move: "The camera drifts down with his hands."
+- **Riding, tight:** "16:9 close shot from a low side angle, framed tightly from her head to her hips, his body only a soft shape below the frame, his face never seen". Move: "The camera arcs slowly around her."
+- **Breasts:** "16:9 tight close shot of her bare breasts and collarbones in the amber light". Move: "The camera drifts gently."
+
+**Rules for the camera**
+- Nothing is ever static: every shot carries a float, drift, glide, arc or push-in.
+- Keep it at eye level for faces, at mattress height for bodies on the bed, and from above for hands.
+- Use a slightly long lens and very shallow focus; the foreground shoulder or hair is always a soft blur.
+- Use soft cuts in intimate scenes and plain cuts in dialogue.
+
 ## Examples (verbatim, all liked)
 
 ### Y165_diwali_open_A2: Diwali party opening (vid1 style)
