@@ -803,3 +803,36 @@ A silent house late at night, a ceiling fan turning, a wall clock ticking, the t
 non_diegetic_music:
 A slow, soft string line, low and warm.
 ```
+
+### Liked 23 (Y178_diwali_drip_E1, 2026-12-31)
+
+> this was good. (filmy style)
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>; <Picture 2> only shows her body, used only as a reference for her shape and proportions, never as a framing or a shot; in the video she is fully dressed.
+<Subject 2> is Mr. Kapoor, an older family friend and retired physiotherapist, not a relative, described in words only.
+<Subject 3> is an aunty in her fifties at the party, described in words only.
+
+summary:
+[reference generation] The target video is a 16:9 landscape sequence of three shots continuing straight on at the warm Diwali party: as <Subject 1> finishes her light answer, the aunty's eyes drop to the floor; <Subject 1> follows her look and sees a thin trickle of semen running down her bare ankle from under her lehenga onto the marble; her face freezes, and she gets up with a stiff, polite smile and an excuse.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, soft kajal, a small black bindi; long, straight black hair, centre-parted, open and falling over her shoulders, a little less neat than before, smoothed back in a hurry; nose stud and skin tone as in <Picture 1>; her body with the shape and proportions of <Picture 2>; in a pastel mint lehenga with a fitted, short-sleeved embroidered blouse that leaves her back bare above a low string tie, and a sheer dupatta over one arm; small jhumka earrings and glass bangles.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man of 62: a lean, tall build, a trimmed grey beard and swept-back grey hair, reading glasses pushed up on his head, a kind, lined face, calm, unhurried manner; in a cream kurta with a grey Nehru jacket.
+<Subject 3> (appears in [Shot 1], [Shot 3]): fully_preserved - an adult woman in her fifties in a bright magenta silk saree, hair in a bun, a plate of sweets in her hand, soft at the edge of the frame.
+
+detailed_description:
+The target video is a live-action, cinematic, explicit 16:9 landscape film in three shots, lit by warm, soft tungsten party light with a peach-orange tone, a soft warm key on her face from the front and one side, gentle fill so her face is evenly lit with soft shadows under her cheekbones, a faint warm rim on her hair from the fairy lights behind, rows of warm fairy lights and orange flower garlands in big round bokeh behind her, guests moving soft and out of focus, low contrast, muted warm colours, very shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic motion, natural human behaviour; the camera is always gently moving, handheld and floating, like a prestige drama. Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:03. 16:9 close shot over the aunty's shoulder onto her face, the aunty's magenta saree and bun a blurred shape filling the right edge of the frame, the camera never stops moving: a constant, gentle handheld float with a slow push in, at her eye level, the lens slightly long: still smiling from her answer, she notices the aunty's eyes dropping toward the floor; her smile stays a beat too long, then her own eyes follow, down.
+[Shot 2] 00:03–00:05. 16:9 close shot low at floor level beside the chair, the hem of her mint lehenga and her bare ankle with a thin anklet in the frame, the party feet soft behind: a thin, slow trickle of white semen runs down the inside of her ankle from under the hem and a single drop falls onto the polished marble; her foot shifts quickly to cover it, the bells of her anklet chiming once. The camera drifts slowly in, low.
+[Shot 3] 00:05–00:10. 16:9 medium close-up of her from a slight three-quarter angle just below her eye level, the camera never stops moving: a constant, gentle handheld float with a slow push in, at her eye level, the lens slightly long: her face has frozen; her lips part, no words, she swallows; her eyes flick to the aunty and away; a stiff, polite smile pulls onto her mouth, too fast; she says something brief, already rising from the chair, pulling her dupatta tighter around herself, her eyes on the door.
+
+overall_soundscape:
+A warm Diwali party, a murmur of guests, laughter, a film song from a speaker, the faint chime of an anklet, a chair scraping back. (S1) says quickly, with a stiff smile, <d>[Hindi] Main... bas abhi aati hoon, aunty.</d>
+
+non_diegetic_music:
+The warm piano theme stops on one held note, a low, tense string swells under it.
+```
