@@ -621,3 +621,33 @@ A warm Diwali party, a murmur of guests, laughter, distant crackers outside, a f
 non_diegetic_music:
 A soft, slow piano theme with a faint, tense string pad.
 ```
+
+### Liked 17 (Y168_night_talk_A2, 2026-12-31)
+
+> this one also came out good. including this and the lst two i said i liked the expressions were top notch
+
+Refs: `["refs/radha_face.png", "refs/radha_nude_front.png", "refs/vikram_face.png", "refs/vikram_full_pick.png"]`. Recreated from reference video 2 with its camera, light and takes. The user singled out the expressions in this clip, Y165 and Y166 as top notch.
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>; <Picture 2> only shows her body, used only as a reference for her shape and proportions, never as a framing or a shot; in the video she is fully dressed.
+<Subject 2> is the man whose face is in <Picture 3> and whose figure is in <Picture 4>.
+
+summary:
+[reference generation] The target video is a 16:9 landscape sequence of two close shots late at night in a dim living room, the rest of the house asleep: <Subject 1>, sitting close to <Subject 2> on the sofa, tells him firmly in a low voice that she can't do this, scared of her sister finding out, glancing at the dark corridor; he answers quietly, holding up his phone with the message she sent him last night.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, light kajal, a small red bindi; long, straight black hair pulled back into a low, loose ponytail, a few strands by her face; nose stud and skin tone as in <Picture 1>; her body with the shape and proportions of <Picture 2>; in a simple dark green cotton saree with a plain chocolate-brown blouse, the pallu over her shoulder; small jhumka earrings and a thin chain.
+<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3], [Shot 4]): fully_preserved - an adult man of 36: face, beard and hair exactly as in <Picture 3>; build as in <Picture 4>; in a pale grey formal shirt, the top button open, sleeves rolled to the forearm, his phone in his hand.
+
+detailed_description:
+The target video is a live-action, cinematic 16:9 landscape film in two close shots, lit dim and low-key: the room in muted olive-green and grey-brown shadow, a single warm practical lamp off to one side giving a soft, warm key on their faces and skin, the far side of each face falling into soft shadow, a dark wooden cabinet, a curtained window and the edge of a green wall soft and out of focus behind, low contrast, muted greens and warm skin tones, very shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic motion, natural human behaviour. Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:05. 16:9 close shot over his shoulder onto her face, his pale shirt and shoulder a blurred shape filling the right third of the frame, her face left of centre, framed from her head to her chest, the camera never stops moving: a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long: she looks straight at him, serious, brows drawn together, and says something low and firm, shaking her head a fraction; then her eyes dart sideways toward the dark corridor, checking, and come back to him.
+[Shot 2] 00:05–00:10. 16:9 reverse close shot over her shoulder onto his face, her dark hair and ponytail a blurred shape at the left edge, the camera never stops moving: a constant, slow handheld float with a gentle drift and a slow push in, at their eye level, the lens slightly long: he listens with his eyes lowered, then lifts his phone a little between them, looks down at it, and raises his eyes slowly back to hers, calm, and asks something quietly, the faintest knowing look.
+
+overall_soundscape:
+A silent house late at night, a ceiling fan turning, a wall clock ticking, their low, hushed voices. (S1) whispers firmly, <d>[Hindi] Main nahi kar sakti, Jiju... Didi ko pata chal gaya toh?</d> (S2) says quietly, <d>[Hindi] Toh kal raat yeh kya bheja tha?</d>
+
+non_diegetic_music:
+A low, tense, slow cello note.
+```

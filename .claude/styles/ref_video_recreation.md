@@ -12,7 +12,7 @@
 6. **Reactions carry it.** Write the micro-beat sequence: where her eyes go, a swallow, a smile tugging at one corner and fading, brows lifting a fraction, the lips pressing together. Add: "Her reactions carry the scene: small, real micro-expressions in her eyes, brows and lips, never exaggerated, her eyes always their natural size."
 7. **Change anything the rules forbid**, such as a relative as the partner, sindoor, or a real person's photo used as a ref.
 
-Liked examples: `tmp/story2/videos/Y165_diwali_open_A2.txt` and `Y166_diwali_longtake_B2.txt` (also in LIKED_PROMPTS.md).
+Liked examples (the user said the expressions were "top notch"): `tmp/story2/videos/Y165_diwali_open_A2.txt`, `Y166_diwali_longtake_B2.txt` and `Y168_night_talk_A2.txt` (all in LIKED_PROMPTS.md). What they share: long over-the-shoulder takes of 5–10 s with the camera always floating, one exact light description, and her reaction written as a sequence of tiny beats (eyes moving between his, a dart to one side and back, brows lifting or drawing together a fraction, lips pressing together, a swallow, a smile that starts at one corner).
 
 ## Review loop (learned on Y167 → Y171/Y172)
 
