@@ -158,6 +158,9 @@ The older prompts the user liked follow the same style: the bed coffee, Didi lea
 - Give the object its own line in subject_definitions ("The dark brown, realistic silicone dildo with a suction-cup base is exactly the one in <Picture 3>.") and its own retention line listing the shots it appears in.
 - Solo clips that the user liked: 3 refs (face, nude front or nude back as shape only, the object), three shots: a close angled body shot, then a tight close shot of the action, then a tight face close-up with her head steady. Liked: Y65, Y67, Y68 (see LIKED_PROMPTS.md). Y66 (riding it upright) was not picked.
 
+- **Wild / hardcore solo (Y69, liked):** "wild and determined… pumps it hard and fast… sudden, loud spikes of moans". Swap the "subtle, never exaggerated" line for "Her expressions are intense and raw but real, never cartoonish". Use a pulsing bass beat for the music.
+- **Dialogue must make sense.** When she is alone, she doesn't talk: write "No words at all: only wordless moans, gasps and panting." Only give her lines when someone is there to hear them (a partner, a call). The user said that talking to herself "doesn't make sense".
+
 ## Before queueing
 
 1. Print the whole file and check that all six sections are there: subject_definitions, summary, retention_analysis, detailed_description, overall_soundscape, non_diegetic_music.

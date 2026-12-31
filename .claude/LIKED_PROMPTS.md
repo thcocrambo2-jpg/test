@@ -530,3 +530,34 @@ A quiet house late at night, a ceiling fan turning slowly, the rustle of the she
 non_diegetic_music:
 A slow, warm, intimate bass and piano theme.
 ```
+
+### Liked 14 (Y69_dildo_wild, 2026-12-31)
+
+> i like it. but shes talking to herself doest make sense. so if dialog keep it something that makes sense
+
+The fixed version with no words is `videos/Y70_dildo_wild_nowords.txt`.
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>, used only as a reference for her shape and proportions, never as a framing or a shot.
+The dark brown, realistic silicone dildo with a suction-cup base is exactly the one in <Picture 3>.
+
+summary:
+[reference generation] The target video is a vertical 9:16 sequence of three close shots late at night in her small bedroom: <Subject 1>, naked and alone on her back, wild and determined, drives the dildo from <Picture 3> hard and fast into her pussy, crying out in loud, sudden moans.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, no makeup, a sheen of sweat on her skin; long, straight black hair, open and untied, wild and tangled over the pillow, strands stuck to her damp neck; nose stud and skin tone as in <Picture 1>; naked, her own natural body with the shape and proportions of <Picture 2>; glass bangles on her wrist clinking.
+The dildo (appears in [Shot 1], [Shot 2]): fully_preserved - exactly as in <Picture 3>: dark brown, veined, realistic shape, of a modest, average size, with its round suction-cup base.
+
+detailed_description:
+The target video is a live-action, cinematic, explicit vertical film in three shots, lit by a single warm lamp just out of frame, low and to one side, warm light raking across her skin with deep, soft shadows, muted warm colours, shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic anatomy and motion, natural human behaviour. Her expressions are intense and raw but real, never cartoonish, her eyes always their natural size. The very first frame is already a close shot; there is no establishing shot and no wide shot anywhere. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:02. Vertical close shot from above, slightly angled to one side, framed from her face to her hips: lying on her back, knees wide apart, her jaw set with fierce determination, she pumps the dildo hard and fast in and out of her pussy with a strong wrist, her breasts shaking with every thrust, her other hand clawing the sheet, and she cries out in a sudden, loud moan. The camera holds still.
+[Shot 2] 00:02–00:03. Vertical tight close shot of her hips from the side: the dark brown dildo slams in and out of her wet pussy in a hard, fast rhythm, her hips rising up to meet each thrust, her thigh muscles straining. The camera holds still.
+[Shot 3] 00:03–00:05. Tight vertical close-up of her face, filling the frame: her brows drawn hard together, mouth open, panting, she lets out short, breathless cries in sudden bursts, says something hoarse and demanding, swallows and keeps going, hair stuck to her cheek; her head stays on the pillow, never tipping back. The camera holds still.
+
+overall_soundscape:
+A quiet house late at night, a ceiling fan turning, the bed creaking hard and fast, loud wet slapping sounds, her bangles clinking, her heavy panting broken by sudden, loud spikes of moans and short, loud cries. (S1) says hoarsely, breathless, <d>[Hindi] Bas aise hi... aur tez... mat rukna.</d>
+
+non_diegetic_music:
+A pulsing, heavy, low bass beat that drives with her rhythm.
+```
