@@ -20,15 +20,15 @@
 
 A note on Y173: its light sentence got dropped by a copy slip, so it ran with no lighting line at all and still came out well. In new clips, still write the light line from point 5.
 
-## Cutting rhythm (the user's correction, 2026-12-31)
+## Shot structure (the Y173 shape; corrected 2026-12-31)
 
-The liked clips cut. They don't play as two or three medium shots each with one action. For any dramatic or reactive moment, build 10 s from **5–6 short close shots** (at most 3 per 5 s):
-- her face carrying the beat (a tight close-up, or over the shoulder)
-- a tight insert of a detail (a hand, her fingers under his nose, the anklet, a fork dropping)
-- the other person's reaction in their own close-up
-- back to her face for the turn
-
-Use a wide or medium shot only for a single quick geography beat (a door bursting open, someone walking in), and never for more than 2 s. Examples: Y232b (trying to wake him) and Y233b (the hall reaction), rebuilt this way after Y232 and Y233 came out too wide.
+The liked clips are NOT chopped into many pieces. A good 10 s filmy clip is three shots, at most four:
+1. **Context (≈3 s):** a medium shot that sets where she is, often following her ("The camera floats after her, handheld, drifting slowly closer.").
+2. **Small action (≈3 s):** a medium close-up, slight three-quarter angle just below her eye level, on one physical action and its tiny reaction ("The camera floats gently, drifting in.").
+3. **The long take (≈4 s):** a close shot over someone's shoulder onto her face, with the full float sentence, where her face plays several beats in a row: listening, a dart of the eyes, a realisation, the turn.
+- A 1 s insert or reaction cut is fine if the story needs it, such as the guest's mouth falling open.
+- Write the full "camera never stops moving…" sentence only on the long take. The other shots get one short move sentence each.
+- Y232b, a six-shot version, came out choppy and bad. Y232d and Y233d were rebuilt in the Y173 shape.
 
 ## Shot library (every angle and move used in the liked clips)
 
