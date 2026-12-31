@@ -2,6 +2,8 @@
 
 Paths in this file (`refs/…`, `videos/…`, `queue_vid.py`) are relative to `tmp/story2/`.
 
+Saved styles (blue hour, cinematic, Nolan and the rest) are listed in [INDEX.md](INDEX.md).
+
 ## Hard rules (read first, every time)
 
 1. **Never use `story_gen.py` or any other generator script** for a new clip, not even as a starting point. The user said "dont use generator. write like these". Write every prompt by hand, from scratch, in the style below.
