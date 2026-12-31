@@ -437,3 +437,96 @@ Phone-microphone sound of a large hall: loud fashion-show music slightly distort
 non_diegetic_music:
 None; only the hall's own music, as heard through the phone.
 ```
+
+### Liked 11 (Y65_dildo_bed, 2026-12-31)
+
+> i like these.
+
+Refs: `["refs/radha_face.png","refs/radha_nude_front.png","refs/x_dildo.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>, used only as a reference for her shape and proportions, never as a framing or a shot.
+The dark brown, realistic silicone dildo with a suction-cup base is exactly the one in <Picture 3>.
+
+summary:
+[reference generation] The target video is a vertical 9:16 sequence of three close shots late at night in her small bedroom: <Subject 1>, naked and alone, lies back on her bed and slowly pleasures herself with the dildo from <Picture 3>, sliding it in and out of her pussy, lost in it.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, no makeup; long, straight black hair, open and untied, spread messily over the pillow; nose stud and skin tone as in <Picture 1>; naked, her own natural body with the shape and proportions of <Picture 2>; glass bangles on her wrist.
+The dildo (appears in [Shot 1], [Shot 2]): fully_preserved - exactly as in <Picture 3>: dark brown, veined, realistic shape, of a modest, average size, with its round suction-cup base.
+
+detailed_description:
+The target video is a live-action, cinematic, explicit vertical film in three shots, lit by a single warm lamp just out of frame, low and to one side, warm light raking across her skin with deep, soft shadows, muted warm colours, shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic anatomy and motion, natural human behaviour. Expressions stay subtle and natural, never exaggerated, her eyes always their natural size. The very first frame is already a close shot; there is no establishing shot and no wide shot anywhere. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:02. Vertical close shot from the side at bed level, slightly angled down, framed from her face to her hips: she lies back on the pillow, knees bent and apart, one hand holding the base of the dildo and sliding it slowly in and out of her pussy in an unhurried rhythm, her other hand resting on her stomach, her chest rising with each slow breath. The camera holds still.
+[Shot 2] 00:02–00:03. Vertical tight close shot from low between her thighs: the dark brown dildo slides slowly into her wet pussy and draws back out, her fingers around its base, her thigh trembling slightly. The camera holds still.
+[Shot 3] 00:03–00:05. Tight vertical close-up of her face on the pillow, filling the frame: her eyes closed, lips parted, a slow, shaky breath out, a small crease between her brows, then the faintest private smile; her head stays steady on the pillow, never tipping back. The camera holds still.
+
+overall_soundscape:
+A quiet house late at night, a ceiling fan turning slowly, the rustle of the sheet, soft wet sounds, her slow, uneven breathing and a soft, held-in moan.
+
+non_diegetic_music:
+A slow, warm, intimate bass and piano theme.
+```
+
+### Liked 12 (Y68_dildo_climax, 2026-12-31)
+
+> i like these.
+
+Refs: `["refs/radha_face.png","refs/radha_nude_front.png","refs/x_dildo.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose body shape is in <Picture 2>, used only as a reference for her shape and proportions, never as a framing or a shot.
+The dark brown, realistic silicone dildo with a suction-cup base is exactly the one in <Picture 3>.
+
+summary:
+[reference generation] The target video is a vertical 9:16 sequence of three close shots late at night in her small bedroom: <Subject 1>, naked and alone on her back, speeds up with the dildo from <Picture 3> and reaches a quiet, shaking climax, then goes still.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, no makeup, a light sheen of sweat; long, straight black hair, open and untied, messy over the pillow; nose stud and skin tone as in <Picture 1>; naked, her own natural body with the shape and proportions of <Picture 2>; glass bangles on her wrist.
+The dildo (appears in [Shot 1], [Shot 2]): fully_preserved - exactly as in <Picture 3>: dark brown, veined, realistic shape, of a modest, average size, with its round suction-cup base.
+
+detailed_description:
+The target video is a live-action, cinematic, explicit vertical film in three shots, lit by a single warm lamp just out of frame, low and to one side, warm light raking across her skin with deep, soft shadows, muted warm colours, shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic anatomy and motion, natural human behaviour. Expressions stay subtle and natural, never exaggerated, her eyes always their natural size. The very first frame is already a close shot; there is no establishing shot and no wide shot anywhere. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:02. Vertical close shot from above, slightly angled to one side, framed from her face to her hips: lying on her back, knees bent and apart, she moves the dildo in and out of her pussy faster now, her other hand gripping the sheet, her stomach tightening. The camera holds still.
+[Shot 2] 00:02–00:03. Vertical tight close shot of her thighs and hips from the side: the dildo pushes in deep and stays, her thighs pressing together around her hand and trembling, her hips lifting off the sheet. The camera holds still.
+[Shot 3] 00:03–00:05. Tight vertical close-up of her face, filling the frame: her brows draw together, her mouth opens in a silent gasp, a shiver runs through her, then she lets out a long, shaky breath and her face softens into a tired, private smile, eyes still closed; her head stays on the pillow, never tipping back. The camera holds still.
+
+overall_soundscape:
+A quiet house late at night, a ceiling fan turning slowly, the rustle of the sheet, soft wet sounds, her quickening breath, a stifled moan, then a long, shaky exhale.
+
+non_diegetic_music:
+A slow, warm, intimate bass and piano theme that swells softly and settles.
+```
+
+### Liked 13 (Y67_dildo_side, 2026-12-31)
+
+> i like these.
+
+Refs: `["refs/radha_face.png","refs/radha_nude_back.png","refs/x_dildo.png"]`
+
+```
+subject_definitions:
+<Subject 1> is the younger woman whose face is in <Picture 1> and whose naked body from behind is in <Picture 2>, used only as a reference for her shape and proportions, never as a framing or a shot.
+The dark brown, realistic silicone dildo with a suction-cup base is exactly the one in <Picture 3>.
+
+summary:
+[reference generation] The target video is a vertical 9:16 sequence of three close shots late at night in her small bedroom: <Subject 1>, naked and alone, lies curled on her side facing away from the camera and slowly pleasures herself from behind with the dildo from <Picture 3>.
+
+retention_analysis:
+<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3]): fully_preserved - an adult woman of 24: face exactly as in <Picture 1>, features unchanged, no makeup; long, straight black hair, open and untied, spread over the pillow; nose stud and skin tone as in <Picture 1>; naked, her own natural body with the shape and proportions of <Picture 2>; glass bangles on her wrist.
+The dildo (appears in [Shot 1], [Shot 2]): fully_preserved - exactly as in <Picture 3>: dark brown, veined, realistic shape, of a modest, average size, with its round suction-cup base.
+
+detailed_description:
+The target video is a live-action, cinematic, explicit vertical film in three shots, lit by a single warm lamp just out of frame, low and to one side, warm light raking across her skin with deep, soft shadows, muted warm colours, shallow depth of field and creamy bokeh, gentle film grain, true-to-life skin texture, realistic anatomy and motion, natural human behaviour. Expressions stay subtle and natural, never exaggerated, her eyes always their natural size. The very first frame is already a close shot; there is no establishing shot and no wide shot anywhere. Nobody ever looks into the lens.
+[Shot 1] 00:00–00:02. Vertical close shot from a high three-quarter angle behind her, framed from her shoulders to her thighs: lying on her side, her top knee drawn up, she reaches back between her legs and slides the dildo slowly in and out of her pussy from behind, her hips pushing back gently into each slow stroke. The camera holds still.
+[Shot 2] 00:02–00:03. Vertical tight close shot from behind at bed level: the dark brown dildo slides slowly in and out of her wet pussy between her bare thighs, her fingers around its base. The camera holds still.
+[Shot 3] 00:03–00:05. Tight vertical close-up of her face on the pillow, seen in profile, filling the frame: eyes closed, her cheek pressed to the pillow, lips parted, a slow, shaky breath, her fingers of the other hand curling into the pillowcase; her head stays still. The camera holds still.
+
+overall_soundscape:
+A quiet house late at night, a ceiling fan turning slowly, the rustle of the sheet, soft wet sounds, her slow, uneven breathing and a soft, muffled moan into the pillow.
+
+non_diegetic_music:
+A slow, warm, intimate bass and piano theme.
+```

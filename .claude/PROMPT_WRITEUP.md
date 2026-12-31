@@ -153,6 +153,11 @@ The older prompts the user liked follow the same style: the bed coffee, Didi lea
   - **Opposite-side warm:** "a single warm lamp just out of frame, low and to one side, warm light raking across her skin with deep, soft shadows". To have her turn into the light, put the lamp on the camera's side.
 - **"Like a Nolan film":** describe it, never name him: "shot like a large-budget prestige film on 70mm: deep blacks, practical light only, slow dolly and crane moves, a pulsing orchestral score".
 
+## Props and objects (learned on Y65–Y68)
+
+- Give the object its own line in subject_definitions ("The dark brown, realistic silicone dildo with a suction-cup base is exactly the one in <Picture 3>.") and its own retention line listing the shots it appears in.
+- Solo clips that the user liked: 3 refs (face, nude front or nude back as shape only, the object), three shots: a close angled body shot, then a tight close shot of the action, then a tight face close-up with her head steady. Liked: Y65, Y67, Y68 (see LIKED_PROMPTS.md). Y66 (riding it upright) was not picked.
+
 ## Before queueing
 
 1. Print the whole file and check that all six sections are there: subject_definitions, summary, retention_analysis, detailed_description, overall_soundscape, non_diegetic_music.
