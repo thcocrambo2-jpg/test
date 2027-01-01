@@ -1,39 +1,40 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { cx } from '@/lib/util'
-import {
-  clock,
-  layout,
-  lengthOf,
-  moveTo,
-  trim,
-  type Piece,
-  type Sources,
-} from './model'
+import { clock, layout, lengthOf, moveTo, trim, type Piece, type Sources } from './model'
 import type { Player } from './usePlayer'
 import s from './studio.module.css'
 
 /*
  * 🎬 The timeline, CapCut style.
  *
- * The playhead stays in the middle and the pieces scroll under it: the
- * scroll position *is* the time (time = scrollLeft / pixels-per-second),
- * with half the width of padding at each end so the first and last frame
- * can both reach the middle. Scrolling seeks; playing scrolls.
+ * The playhead stays in the middle and the pieces move under it: the scroll
+ * position *is* the time (time = scrollLeft / pixels-per-second), with half
+ * the width of padding at each end so the first and last frame can both
+ * reach the middle. Moving the timeline seeks; playing moves it.
  *
- * - Tap a piece to select it. A selected piece has a handle at each end:
- *   drag one to trim that end. The preview shows the frame at the edge
- *   while you drag.
- * - Press and hold a piece to pick it up, then drag it to a new place.
- * - Ctrl + wheel (or a trackpad pinch), or two fingers, zoom.
+ * Gestures, the same for mouse, pen and touch:
  *
- * Pointer events throughout, so mouse, pen and touch take the same path.
+ * - Drag anywhere to move the timeline left or right. Touch screens scroll
+ *   it natively; a mouse or pen drags it here.
+ * - Tap a piece to select it, tap empty space to let go.
+ * - A selected piece has a handle at each end: drag one to trim that end,
+ *   in or out. A piece keeps the whole of its video behind it, so pulling
+ *   an end outward brings back what was cut, up to the video's own start
+ *   or end — a split half, or a duplicate, included.
+ * - Press and hold a piece until it lifts, then drag it to a new place.
+ * - Ctrl + wheel, a trackpad pinch or two fingers zoom.
+ *
+ * Every drag is captured on the scroller, so one move handler and one up
+ * handler see all of them, and near either edge the timeline scrolls on
+ * by itself while a piece or an end is being dragged.
  */
 
 const ROW_HEIGHT = 56
 const MIN_PPS = 8
 const MAX_PPS = 400
-const LONG_PRESS_MS = 350
-const MOVE_SLOP = 8
+const LONG_PRESS_MS = 320
+const MOVE_SLOP = 6
+const EDGE = 56
 
 export const ZOOM = { min: MIN_PPS, max: MAX_PPS, initial: 60 }
 
@@ -42,7 +43,9 @@ type Drag =
       kind: 'trim'
       id: string
       edge: 'start' | 'end'
+      /** Pointer x on screen, and in the track, when the drag began. */
       x0: number
+      content0: number
       scroll0: number
       before: Piece[]
       piece: Piece
@@ -50,14 +53,28 @@ type Drag =
       fps: number
       current: Piece[]
     }
-  | { kind: 'reorder'; id: string; before: Piece[]; x: number; dropAt: number }
+  | {
+      kind: 'reorder'
+      id: string
+      before: Piece[]
+      /** Pointer x in the row, in pixels — where the lifted piece is drawn. */
+      at: number
+      dropAt: number
+    }
+
+interface Pan {
+  pointerId: number
+  x0: number
+  y0: number
+  scroll0: number
+  moved: boolean
+  touch: boolean
+  onPiece: boolean
+}
 
 interface Press {
   id: string
-  x0: number
-  y0: number
   pointerId: number
-  target: HTMLElement
   timer: number
 }
 
@@ -89,15 +106,29 @@ export function Timeline({
   const scroller = useRef<HTMLDivElement>(null)
   const [half, setHalf] = useState(200)
   const [drag, setDrag] = useState<Drag | null>(null)
+  const [panning, setPanning] = useState(false)
+  const [pressing, setPressing] = useState<string | null>(null)
   const dragRef = useRef<Drag | null>(null)
+  const pan = useRef<Pan | null>(null)
   const press = useRef<Press | null>(null)
+  /** Set for a moment after a pan, so the click that ends it is not a seek. */
+  const panned = useRef(false)
   /** The scrollLeft this component set last, so its own scroll event is
    *  not taken for the user scrolling. */
   const expected = useRef<number | null>(null)
+  /** A scroll to apply once the DOM has the new widths: a trim that grows
+   *  the track can need a scroll the old track was too short for. */
+  const pendingScroll = useRef<number | null>(null)
+  const lastX = useRef<number | null>(null)
+  const autoFrame = useRef(0)
   const ppsRef = useRef(pps)
   ppsRef.current = pps
+  const halfRef = useRef(half)
+  halfRef.current = half
   const onZoomRef = useRef(onZoom)
   onZoomRef.current = onZoom
+  const piecesRef = useRef(pieces)
+  piecesRef.current = pieces
 
   const { starts, total } = useMemo(() => layout(pieces), [pieces])
 
@@ -126,12 +157,12 @@ export function Timeline({
     return () => observer.disconnect()
   }, [])
 
-  // Playing (or any seek) scrolls the timeline under the playhead.
+  // Playing (or any seek) moves the timeline under the playhead.
   const { subscribe } = player
   useEffect(
     () =>
       subscribe((t) => {
-        if (!dragRef.current) setScroll(t * ppsRef.current)
+        if (!dragRef.current && !pan.current?.moved) setScroll(t * ppsRef.current)
       }),
     [subscribe],
   )
@@ -140,6 +171,14 @@ export function Timeline({
   useLayoutEffect(() => {
     if (!dragRef.current) setScroll(player.getTime() * pps)
   }, [pps, half, total])
+
+  // A drag's scroll that had to wait for the new widths.
+  useLayoutEffect(() => {
+    if (pendingScroll.current !== null) {
+      setScroll(pendingScroll.current)
+      pendingScroll.current = null
+    }
+  }, [pieces])
 
   function onScroll() {
     const el = scroller.current
@@ -177,7 +216,7 @@ export function Timeline({
       if (event.touches.length === 2) pinch = { distance: distance(event), pps: ppsRef.current }
     }
     const onTouchMove = (event: TouchEvent) => {
-      // A drag owns the finger: the timeline must not pan under it.
+      // A drag owns the finger: the timeline must not scroll under it.
       if (dragRef.current) {
         event.preventDefault()
         return
@@ -202,161 +241,265 @@ export function Timeline({
     }
   }, [])
 
-  /** Pointer x → timeline seconds. */
-  function timeAt(clientX: number): number {
+  /** Pointer x → pixels from the left end of the track's pieces. */
+  function rowX(clientX: number): number {
     const el = scroller.current
     if (!el) return 0
-    const rect = el.getBoundingClientRect()
-    return (clientX - rect.left + el.scrollLeft - half) / ppsRef.current
+    return clientX - el.getBoundingClientRect().left + el.scrollLeft - halfRef.current
   }
 
-  // ── trimming ──────────────────────────────────────────────────────
+  function capture(pointerId: number) {
+    try {
+      scroller.current?.setPointerCapture(pointerId)
+    } catch {
+      // The pointer has already gone up; the drag ends on its own.
+    }
+  }
+
+  // ── drags: trim and move ──────────────────────────────────────────
 
   function onHandleDown(event: PointerEvent<HTMLSpanElement>, piece: Piece, edge: 'start' | 'end') {
     if (event.button !== 0) return
+    // The handle's own drag: not a pan, not a press on the piece under it.
     event.stopPropagation()
     event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
+    cancelPress()
+    pan.current = null
+    capture(event.pointerId)
     player.pause()
     const source = sources[piece.source]
+    const fps = source?.fps ?? 30
+    lastX.current = event.clientX
     setDragState({
       kind: 'trim',
       id: piece.id,
       edge,
       x0: event.clientX,
+      content0: rowX(event.clientX),
       scroll0: scroller.current?.scrollLeft ?? 0,
       before: pieces,
       piece,
       duration: source?.duration ?? piece.end,
-      fps: source?.fps ?? 30,
+      fps,
       current: pieces,
     })
-    player.peek(piece.source, edge === 'start' ? piece.start : piece.end - 1 / (source?.fps ?? 30))
+    startAuto()
+    player.peek(piece.source, edge === 'start' ? piece.start : piece.end - 1 / fps)
   }
 
-  function onHandleMove(event: PointerEvent<HTMLSpanElement>) {
+  /** Carry a drag to the pointer at `clientX`. */
+  function dragTo(clientX: number) {
     const d = dragRef.current
-    if (!d || d.kind !== 'trim') return
-    const delta = (event.clientX - d.x0) / ppsRef.current
-    const value = (d.edge === 'start' ? d.piece.start : d.piece.end) + delta
-    const next = trim(d.before, d.id, d.edge, value, d.duration)
-    const moved = next.find((piece) => piece.id === d.id)
-    if (!moved) return
-    if (d.edge === 'start') {
-      // Keep everything right of the handle still on screen, so the edge
-      // follows the finger instead of the rest of the timeline sliding.
-      setScroll(d.scroll0 - (moved.start - d.piece.start) * ppsRef.current)
-      player.peek(moved.source, moved.start)
-    } else {
-      player.peek(moved.source, Math.max(moved.start, moved.end - 1 / d.fps))
+    if (!d) return
+    const rate = ppsRef.current
+    if (d.kind === 'trim') {
+      let value: number
+      if (d.edge === 'end') {
+        // In track pixels, so the auto-scroll near an edge carries it on.
+        value = d.piece.end + (rowX(clientX) - d.content0) / rate
+      } else {
+        value = d.piece.start + (clientX - d.x0) / rate
+      }
+      const next = trim(d.before, d.id, d.edge, value, d.duration)
+      const moved = next.find((piece) => piece.id === d.id)
+      if (!moved) return
+      if (d.edge === 'start') {
+        // Keep everything right of the handle still on screen, so the edge
+        // follows the pointer instead of the rest of the timeline sliding.
+        const want = d.scroll0 - (moved.start - d.piece.start) * rate
+        setScroll(want)
+        pendingScroll.current = want
+        player.peek(moved.source, moved.start)
+      } else {
+        player.peek(moved.source, Math.max(moved.start, moved.end - 1 / d.fps))
+      }
+      dragRef.current = { ...d, current: next }
+      onLive(next)
+      return
     }
-    dragRef.current = { ...d, current: next }
-    onLive(next)
+    // Moving: the drop lands before the first other piece whose middle is
+    // right of the pointer, against the pieces as drawn (the lifted one
+    // still in its old place).
+    const at = rowX(clientX)
+    const drawn = layout(d.before)
+    let dropAt = 0
+    for (let i = 0; i < d.before.length; i++) {
+      if (d.before[i].id === d.id) continue
+      if (at < (drawn.starts[i] + lengthOf(d.before[i]) / 2) * rate) break
+      dropAt++
+    }
+    setDragState({ ...d, at, dropAt })
   }
 
-  function onHandleUp() {
+  function endDrag() {
     const d = dragRef.current
-    if (!d || d.kind !== 'trim') return
+    if (!d) return
+    stopAuto()
     setDragState(null)
-    if (d.current !== d.before) onCommit(d.before, d.current)
+    if (d.kind === 'trim') {
+      if (d.current !== d.before) onCommit(d.before, d.current)
+    } else {
+      const next = moveTo(d.before, d.id, d.dropAt)
+      if (next !== d.before) onCommit(d.before, next)
+    }
     const el = scroller.current
     player.seek(el ? el.scrollLeft / ppsRef.current : player.getTime())
   }
 
-  // ── tap to select, press and hold to move ─────────────────────────
+  /* While a piece or an end is dragged near either edge, the timeline
+   * scrolls on by itself — faster the closer to the edge — so a piece can
+   * travel further than the screen is wide. The start handle is left out:
+   * its drag already moves the timeline to keep the rest still. */
+  function startAuto() {
+    stopAuto()
+    const tick = () => {
+      const d = dragRef.current
+      const el = scroller.current
+      const x = lastX.current
+      if (!d || !el || x === null) return
+      if (d.kind === 'reorder' || d.edge === 'end') {
+        const rect = el.getBoundingClientRect()
+        const speed =
+          x < rect.left + EDGE
+            ? -Math.ceil((rect.left + EDGE - x) / 3)
+            : x > rect.right - EDGE
+              ? Math.ceil((x - rect.right + EDGE) / 3)
+              : 0
+        if (speed !== 0) {
+          setScroll(el.scrollLeft + speed)
+          dragTo(x)
+        }
+      }
+      autoFrame.current = requestAnimationFrame(tick)
+    }
+    autoFrame.current = requestAnimationFrame(tick)
+  }
+
+  function stopAuto() {
+    cancelAnimationFrame(autoFrame.current)
+    autoFrame.current = 0
+  }
+
+  // ── tap, hold and pan ─────────────────────────────────────────────
 
   function cancelPress() {
     if (press.current) window.clearTimeout(press.current.timer)
     press.current = null
+    setPressing(null)
   }
 
   function onPieceDown(event: PointerEvent<HTMLDivElement>, piece: Piece) {
     if (event.button !== 0 || dragRef.current) return
     cancelPress()
-    const target = event.currentTarget
     const pointerId = event.pointerId
     const x = event.clientX
+    setPressing(piece.id)
     press.current = {
       id: piece.id,
-      x0: x,
-      y0: event.clientY,
       pointerId,
-      target,
       timer: window.setTimeout(() => {
         const held = press.current
         press.current = null
+        setPressing(null)
         if (!held) return
-        try {
-          held.target.setPointerCapture(held.pointerId)
-        } catch {
-          return // the finger has already lifted
-        }
+        // Held still long enough: lift it. Not a pan any more.
+        pan.current = null
+        capture(held.pointerId)
         player.pause()
         onSelect(held.id)
         navigator.vibrate?.(12)
+        lastX.current = x
         setDragState({
           kind: 'reorder',
           id: held.id,
-          before: pieces,
-          x: held.x0,
-          dropAt: pieces.findIndex((p) => p.id === held.id),
+          before: piecesRef.current,
+          at: rowX(x),
+          dropAt: piecesRef.current.findIndex((p) => p.id === held.id),
         })
+        startAuto()
       }, LONG_PRESS_MS),
     }
   }
 
-  function onPieceMove(event: PointerEvent<HTMLDivElement>) {
-    const held = press.current
-    if (held && Math.hypot(event.clientX - held.x0, event.clientY - held.y0) > MOVE_SLOP) {
-      cancelPress() // a scroll, not a hold
-      return
-    }
-    const d = dragRef.current
-    if (!d || d.kind !== 'reorder') return
-    const el = scroller.current
-    if (el) {
-      // Near an edge, carry on scrolling so a piece can travel far.
-      const rect = el.getBoundingClientRect()
-      if (event.clientX < rect.left + 48) setScroll(el.scrollLeft - 14)
-      else if (event.clientX > rect.right - 48) setScroll(el.scrollLeft + 14)
-    }
-    // Against the pieces as drawn, the moving one still in its old place:
-    // the drop lands before the first other piece whose middle is right
-    // of the pointer.
-    const at = timeAt(event.clientX)
-    const drawn = layout(d.before)
-    let dropAt = 0
-    for (let i = 0; i < d.before.length; i++) {
-      if (d.before[i].id === d.id) continue
-      if (at < drawn.starts[i] + lengthOf(d.before[i]) / 2) break
-      dropAt++
-    }
-    setDragState({ ...d, x: event.clientX, dropAt })
-  }
-
   function onPieceUp(piece: Piece) {
-    if (press.current) {
-      // Let go before the hold: a tap.
-      cancelPress()
-      onSelect(selected === piece.id ? null : piece.id)
+    if (!press.current) return
+    // Let go before the hold, without moving: a tap.
+    cancelPress()
+    onSelect(selected === piece.id ? null : piece.id)
+  }
+
+  function onDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || dragRef.current) return
+    const el = scroller.current
+    if (!el) return
+    pan.current = {
+      pointerId: event.pointerId,
+      x0: event.clientX,
+      y0: event.clientY,
+      scroll0: el.scrollLeft,
+      moved: false,
+      touch: event.pointerType === 'touch',
+      onPiece: Boolean((event.target as HTMLElement).closest('[data-piece]')),
+    }
+  }
+
+  function onMove(event: PointerEvent<HTMLDivElement>) {
+    lastX.current = event.clientX
+    if (dragRef.current) {
+      dragTo(event.clientX)
       return
     }
-    const d = dragRef.current
-    if (!d || d.kind !== 'reorder') return
-    setDragState(null)
-    const next = moveTo(d.before, d.id, d.dropAt)
-    if (next !== d.before) onCommit(d.before, next)
-    const el = scroller.current
-    if (el) player.seek(el.scrollLeft / ppsRef.current)
+    const p = pan.current
+    if (!p) return
+    const dx = event.clientX - p.x0
+    if (!p.moved) {
+      if (Math.hypot(dx, event.clientY - p.y0) < MOVE_SLOP) return
+      // It moved: a pan, not a tap and not a hold.
+      p.moved = true
+      cancelPress()
+      if (!p.touch) {
+        capture(p.pointerId)
+        setPanning(true)
+      }
+    }
+    // A touch screen scrolls natively; a mouse or pen is moved from here.
+    if (!p.touch) scroller.current!.scrollLeft = p.scroll0 - dx
   }
 
-  function onPieceCancel() {
+  function onUp() {
+    if (dragRef.current) {
+      endDrag()
+      pan.current = null
+      return
+    }
+    const p = pan.current
+    pan.current = null
+    setPanning(false)
+    if (!p) return
+    if (p.moved) {
+      panned.current = true
+      window.setTimeout(() => {
+        panned.current = false
+      }, 0)
+    } else if (!p.onPiece) {
+      onSelect(null) // a tap on empty space
+    }
+  }
+
+  function onCancel() {
     cancelPress()
-    const d = dragRef.current
-    if (d?.kind === 'reorder') setDragState(null)
+    pan.current = null
+    setPanning(false)
+    if (dragRef.current) endDrag()
   }
 
-  useEffect(() => cancelPress, [])
+  useEffect(
+    () => () => {
+      cancelPress()
+      stopAuto()
+    },
+    [],
+  )
 
   // ── drawing ───────────────────────────────────────────────────────
 
@@ -366,6 +509,7 @@ export function Timeline({
   /* Where the drop mark goes: between pieces of the list without the one
    * being moved, drawn against the real layout. */
   let dropX: number | null = null
+  let lifted: Piece | null = null
   if (reorder) {
     const rest = reorder.before.filter((piece) => piece.id !== reorder.id)
     const restLayout = layout(rest)
@@ -373,24 +517,28 @@ export function Timeline({
     // Shown against the pieces as drawn, which still include the moving one.
     const from = reorder.before.findIndex((piece) => piece.id === reorder.id)
     if (reorder.dropAt > from && from >= 0) dropX += lengthOf(reorder.before[from])
+    lifted = reorder.before[from] ?? null
   }
+  const liftedWidth = lifted ? Math.min(140, Math.max(56, lengthOf(lifted) * pps)) : 0
 
   return (
     <div className={s.timeline}>
       <div
         ref={scroller}
-        className={s.scroller}
+        className={cx(s.scroller, panning && s.panning, reorder && s.moving)}
         onScroll={onScroll}
-        onPointerDown={(event) => {
-          // Anywhere but on a piece lets go of the selection.
-          if (!(event.target as HTMLElement).closest('[data-piece]')) onSelect(null)
-        }}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onCancel}
       >
         <div className={s.track} style={{ width: width + half * 2 }}>
           <div
             className={s.ruler}
             style={{ left: half, width }}
-            onClick={(event) => player.seek(timeAt(event.clientX))}
+            onClick={(event) => {
+              if (!panned.current) player.seek(rowX(event.clientX) / pps)
+            }}
           >
             {ticks.map((tick) => (
               <span key={tick.t} className={cx(s.tick, tick.major && s.tickMajor)} style={{ left: tick.t * pps }}>
@@ -398,10 +546,7 @@ export function Timeline({
               </span>
             ))}
           </div>
-          <div
-            className={s.row}
-            style={{ left: half, width, height: ROW_HEIGHT }}
-          >
+          <div className={s.row} style={{ left: half, width, height: ROW_HEIGHT }}>
             {pieces.map((piece, index) => {
               const source = sources[piece.source]
               const isSelected = piece.id === selected
@@ -415,13 +560,12 @@ export function Timeline({
                     s.piece,
                     isSelected && s.pieceSelected,
                     isMoving && s.pieceMoving,
+                    pressing === piece.id && s.piecePressing,
                     source?.missing && s.pieceMissing,
                   )}
                   style={{ left: starts[index] * pps, width: w }}
                   onPointerDown={(event) => onPieceDown(event, piece)}
-                  onPointerMove={onPieceMove}
                   onPointerUp={() => onPieceUp(piece)}
-                  onPointerCancel={onPieceCancel}
                   onContextMenu={(event) => event.preventDefault()}
                   title={source?.prompt || piece.source}
                 >
@@ -434,17 +578,11 @@ export function Timeline({
                       <span
                         className={cx(s.handle, s.handleStart)}
                         onPointerDown={(event) => onHandleDown(event, piece, 'start')}
-                        onPointerMove={onHandleMove}
-                        onPointerUp={onHandleUp}
-                        onPointerCancel={onHandleUp}
                         aria-label="Trim the start"
                       />
                       <span
                         className={cx(s.handle, s.handleEnd)}
                         onPointerDown={(event) => onHandleDown(event, piece, 'end')}
-                        onPointerMove={onHandleMove}
-                        onPointerUp={onHandleUp}
-                        onPointerCancel={onHandleUp}
                         aria-label="Trim the end"
                       />
                     </>
@@ -453,6 +591,21 @@ export function Timeline({
               )
             })}
             {dropX !== null && <span className={s.dropMark} style={{ left: dropX * pps }} />}
+            {reorder && lifted && (
+              <div
+                className={s.lifted}
+                style={{ left: reorder.at - liftedWidth / 2, width: liftedWidth }}
+                aria-hidden
+              >
+                <Filmstrip
+                  piece={lifted}
+                  width={liftedWidth}
+                  pps={liftedWidth / lengthOf(lifted)}
+                  source={sources[lifted.source]}
+                />
+                <span className={s.pieceLabel}>{lengthOf(lifted).toFixed(1)}s</span>
+              </div>
+            )}
             {pieces.length === 0 && (
               <button type="button" className={s.addFirst} onClick={onAdd}>
                 ＋ Add clips

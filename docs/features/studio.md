@@ -26,17 +26,20 @@ Studio is shown to any licence with the Gallery.
 
 The screen has a preview on top, the timeline under it, and a row of tools.
 The white line in the middle of the timeline is the playhead. The clips
-scroll under it: scroll the timeline to move through the video, and it
-scrolls by itself while playing.
+move under it: grab the timeline anywhere (a clip or empty space) and
+drag it left or right to move through the video, with the mouse or a
+finger. The mouse wheel and the scroll bar work too, and it moves by
+itself while playing.
 
 | To | Do |
 | --- | --- |
 | Add clips | **＋ Add**. Liked videos are shown first; **All videos** and the search box find the rest. Tap videos to pick them (the number is the order they go in), then **Add N to timeline**. They go after the selected clip, or at the end. |
 | Select a clip | Tap it. Tap it again, or tap an empty part of the timeline, to let go. |
 | Trim a clip | Select it and drag the handle at either end. The preview shows the frame at the edge while you drag. |
+| Untrim | Drag an end back out. Every piece keeps the whole video behind it, so pulling an end outward brings back what was cut, up to the video's own start or end. That holds for a split half and a duplicate too. |
 | Cut out a middle part | Put the playhead at the start of the part and press **✂ Split**, then at its end and split again. Select the piece between and press **🗑 Delete**. The gap closes by itself. |
-| Use a part twice | Select it and press **⧉ Duplicate**: the copy goes right after it. Or add the same video again. |
-| Reorder | Press and hold a clip until it lifts, then drag it. A line shows where it will land. **◀ Left** and **▶ Right** move the selected clip one place. |
+| Use a part twice | Select it and press **⧉ Duplicate**: the copy, trimmed the same way, goes right after it and is selected. Or add the same video again. |
+| Reorder | Press and hold a clip without moving (about a third of a second) until it lifts, then drag it. The lifted clip follows the pointer, a line shows where it will land, and near either edge the timeline scrolls on by itself. A quick drag moves the timeline instead. **◀ Left** and **▶ Right** move the selected clip one place. |
 | Undo | **↶ Undo** and **↷ Redo**, as many steps back as you like. |
 | Zoom the timeline | The slider, **−** and **+**, Ctrl + mouse wheel, a trackpad pinch, or two fingers on a phone. |
 

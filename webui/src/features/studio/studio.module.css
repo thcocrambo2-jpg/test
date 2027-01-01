@@ -24,9 +24,11 @@
   flex-wrap: wrap;
 }
 
+/* As wide as the name (the `size` attribute), so the save state sits
+   beside it rather than out in the bar. */
 .name {
   min-width: 0;
-  width: 260px;
+  max-width: min(420px, 100%);
   height: 30px;
   padding: 0 var(--s-3);
   border: 1px solid transparent;
@@ -173,6 +175,15 @@
   overflow-y: hidden;
   scrollbar-width: thin;
   overscroll-behavior-x: contain;
+  cursor: grab;
+}
+
+/* Dragging the timeline along, or carrying a lifted piece. */
+.panning,
+.panning *,
+.moving,
+.moving * {
+  cursor: grabbing !important;
 }
 
 .track {
@@ -203,7 +214,8 @@
 .tickLabel {
   position: absolute;
   bottom: 10px;
-  left: 3px;
+  /* Clear of the playhead's arrow when a tick is under it. */
+  left: 8px;
   font-size: var(--t-2xs);
   font-family: var(--font-mono);
   color: var(--c-text-faint);
@@ -238,7 +250,38 @@
 }
 
 .pieceMoving {
-  opacity: 0.45;
+  opacity: 0.35;
+}
+
+/* Held, and about to lift: it sinks a little over the hold, so a press
+   visibly becomes something before the piece comes up. */
+.piecePressing {
+  animation: press 320ms ease-out forwards;
+}
+
+@keyframes press {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(0.94);
+    filter: brightness(1.25);
+  }
+}
+
+/* The piece being moved, carried under the pointer. */
+.lifted {
+  position: absolute;
+  top: -6px;
+  height: calc(100% + 12px);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--c-panel);
+  box-shadow:
+    0 0 0 2px var(--c-accent),
+    var(--sh-lg);
+  z-index: 5;
+  pointer-events: none;
 }
 
 .pieceMissing {
@@ -438,11 +481,14 @@
 
 /* ── project list ──────────────────────────────────────────────────── */
 
+/* A centred column on the page; inside the Projects dialog it just fills it. */
 .projects {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  max-width: 640px;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
 }
 
 .projectsHead {
@@ -450,6 +496,12 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: var(--s-1);
+}
+
+.projectsEmpty {
+  padding: var(--s-6) 0;
+  border: 1px dashed var(--c-border);
+  border-radius: var(--r-lg);
 }
 
 .projectsTitle {

@@ -64,9 +64,11 @@ export function Projects({
           {error instanceof Error ? error.message : String(error)}
         </EmptyState>
       ) : !data || data.length === 0 ? (
-        <EmptyState icon="🎬" title="No projects yet">
-          Start one here, or tick videos in the Gallery and press 🎬 Studio.
-        </EmptyState>
+        <div className={s.projectsEmpty}>
+          <EmptyState icon="🎬" title="No projects yet">
+            Start one with ＋ New project, or tick videos in the Gallery and press 🎬 Studio.
+          </EmptyState>
+        </div>
       ) : (
         data.map((project) => (
           <div

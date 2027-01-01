@@ -535,6 +535,7 @@ function Editor({
         <input
           className={s.name}
           value={name}
+          size={Math.max(12, name.length + 1)}
           maxLength={80}
           disabled={!loaded}
           onChange={(event) => {
