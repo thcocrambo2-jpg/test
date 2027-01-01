@@ -164,6 +164,10 @@ def _probe(client, path: str, methods):
     """Call `path` with whatever verb it accepts; return the status."""
     if "POST" in methods:
         return client.post(path, json={"values": {}}).status_code
+    if "PUT" in methods:
+        return client.put(path, json={}).status_code
+    if "DELETE" in methods:
+        return client.delete(path).status_code
     return client.get(path).status_code
 
 
@@ -265,10 +269,18 @@ def main() -> None:
                 "it must be 403" % (method, path, status)
             )
 
-    # Stitch is a Gallery action: a licence without the Gallery gets none
-    # of it.
-    for path, method in (("/api/v1/stitch", "GET"), ("/api/v1/stitch", "POST"),
-                         ("/api/v1/stitch/cancel", "POST")):
+    # Studio works on Gallery videos: a licence without the Gallery gets
+    # none of it.
+    for path, method in (("/api/v1/studio/projects", "GET"),
+                         ("/api/v1/studio/projects", "POST"),
+                         ("/api/v1/studio/projects/0123456789ab", "GET"),
+                         ("/api/v1/studio/projects/0123456789ab", "PUT"),
+                         ("/api/v1/studio/projects/0123456789ab", "DELETE"),
+                         ("/api/v1/studio/projects/0123456789ab/export", "POST"),
+                         ("/api/v1/studio/sources", "POST"),
+                         ("/api/v1/studio/strip/any.mp4", "GET"),
+                         ("/api/v1/studio/export", "GET"),
+                         ("/api/v1/studio/export/cancel", "POST")):
         status = _probe(client, path, {method})
         if status != 403:
             failures.append(

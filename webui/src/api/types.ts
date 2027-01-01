@@ -341,24 +341,73 @@ export interface Session {
   features: string[]
 }
 
-/** ✂️ One clip's trim, in seconds; `end` null keeps it to the end. */
-export interface StitchTrim {
+/** 🎬 Studio: one piece on the timeline — the part of a Gallery video to
+ *  keep, in seconds into it. The same video may be used by many pieces. */
+export interface StudioPiece {
+  /** The browser's own handle for the piece. */
+  id: string
+  /** The video's gallery id. */
+  source: string
   start: number
-  end: number | null
+  end: number
 }
 
-/** 🎞️ Stitch: videos joined, in order, into one (ember/web/stitch.py). */
-export interface StitchStatus {
+/** 🎬 What the timeline needs to know about one video
+ *  (ember/web/studio.py `sources`). Only `id`, `missing` and `error` are
+ *  set for a video that has gone. */
+export interface StudioSource {
+  id: string
+  missing: boolean
+  error?: string
+  url?: string
+  thumbUrl?: string | null
+  /** `frames` frames side by side, each 72px high. */
+  stripUrl?: string
+  prompt?: string | null
+  duration?: number
+  width?: number
+  height?: number
+  fps?: number
+  audio?: boolean
+  frames?: number
+}
+
+export interface StudioProject {
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+  clips: StudioPiece[]
+  /** The last video exported from it, as a gallery id. */
+  lastExport: string | null
+}
+
+export interface StudioProjectSummary {
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+  clipCount: number
+  /** Seconds, all pieces together. */
+  duration: number
+  /** The first piece's video, and its thumbnail when it has one. */
+  cover: string | null
+  coverUrl: string | null
+  lastExport: string | null
+}
+
+/** 🎬 The current or last export (ember/web/stitch.py, one at a time). */
+export interface StudioExport {
   status: 'idle' | 'running' | 'done' | 'failed' | 'cancelled'
   id?: string
-  /** `copy` joins without re-encoding; `encode` when the clips differ. */
+  /** `copy` joins without re-encoding; `encode` when the pieces differ. */
   mode?: 'copy' | 'encode' | null
   /** 0–1. */
   progress?: number
   clips?: number
-  /** How many of the clips were trimmed. */
-  trimmed?: number
-  /** The new video's path id, once done. */
+  /** The project being exported. */
+  project?: string | null
+  /** The new video's gallery id, once done. */
   output?: string | null
   error?: string | null
   startedAt?: number
@@ -395,6 +444,8 @@ export interface MediaItem {
   tab?: string
   /** Hearted in the Gallery. Kept on the pod, so every device sees it. */
   liked?: boolean
+  /** Exported from Studio: the project it came from. */
+  studio?: string
 }
 
 export interface QueueJob {
@@ -836,12 +887,23 @@ export interface ApiClient {
   /** Fetch a backed-up checkpoint, install it as its run's LoRA and publish
    *  it, in the publish slot — follow it in `getFaceLora().publish`. */
   recoverFaceLora(request: FaceLoraRecover): Promise<void>
-  // ── 🎞️ Stitch ──
-  getStitch(): Promise<StitchStatus>
-  /** `ids` in the order to join them, `trims` beside them (null = whole
-   * clip); returns at once, the stitch runs on. One trimmed id is a trim. */
-  startStitch(ids: string[], trims?: (StitchTrim | null)[]): Promise<StitchStatus>
-  cancelStitch(): Promise<StitchStatus>
+  // ── 🎬 Studio ──
+  listStudioProjects(): Promise<StudioProjectSummary[]>
+  createStudioProject(body: { name?: string; clips?: StudioPiece[] }): Promise<StudioProject>
+  /** The project, with what the timeline needs about each of its videos. */
+  getStudioProject(
+    id: string,
+  ): Promise<{ project: StudioProject; sources: Record<string, StudioSource> }>
+  saveStudioProject(
+    id: string,
+    body: { name?: string; clips?: StudioPiece[] },
+  ): Promise<StudioProject>
+  deleteStudioProject(id: string): Promise<void>
+  getStudioSources(ids: string[]): Promise<Record<string, StudioSource>>
+  /** Returns at once; follow it with `getStudioExport`. */
+  exportStudioProject(id: string): Promise<StudioExport>
+  getStudioExport(): Promise<StudioExport>
+  cancelStudioExport(): Promise<StudioExport>
   // ── 📤 Pic drop (admin licences only) ──
   getPicdrop(): Promise<PicdropStatus>
   /** Resolves once its server and tunnel are up — a few seconds. */

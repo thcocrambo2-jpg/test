@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { api } from '@/api/client'
-import { useSchemas } from '@/api/queries'
+import { useSchemas, useSession } from '@/api/queries'
 import type { MediaItem, TabSchema } from '@/api/types'
 import { Button, Pill, useToast } from '@/components/ui'
 import { useHandoff } from '@/store/handoff'
@@ -107,6 +107,10 @@ export function Lightbox({
    * there is one you go on pressing while the paste keeps handing back
    * whatever the phone was holding before. */
   const toast = useToast()
+  const navigate = useNavigate()
+  /* 🎬 Studio works on Gallery videos, so the Gallery feature grants it. */
+  const { data: session } = useSession()
+  const canStudio = !session || session.features.includes('gallery')
   const reuse = useReuse(item)
   const refine = useRefine(noRecipes ? undefined : item)
   const settings = useImageToken(item)
@@ -316,6 +320,27 @@ export function Lightbox({
             <DownloadIcon />
             <span className={s.btnLabel}>Download</span>
           </Button>
+          {item.kind === 'video' && canStudio && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                onClose()
+                navigate('/library/studio', {
+                  state: item.studio ? { open: item.studio } : { add: [item.id] },
+                })
+              }}
+              aria-label={item.studio ? 'Open the Studio project it came from' : 'Edit in Studio'}
+              title={
+                item.studio
+                  ? 'Open the Studio project this video was exported from'
+                  : 'Trim and cut this video in Studio, as a new project'
+              }
+            >
+              <span aria-hidden="true">🎬</span>
+              <span className={s.btnLabel}>{item.studio ? 'Open project' : 'Studio'}</span>
+            </Button>
+          )}
           {onDelete && (
             <Button
               size="sm"

@@ -10,8 +10,11 @@ import type {
   FaceLoraRecover,
   FaceLoraState,
   PicdropStatus,
-  StitchStatus,
-  StitchTrim,
+  StudioExport,
+  StudioPiece,
+  StudioProject,
+  StudioProjectSummary,
+  StudioSource,
   GalleryPage,
   PresetList,
   PromptPage,
@@ -463,15 +466,38 @@ export const httpClient: ApiClient = {
   },
 
   // ── 📤 Pic drop ──
-  getStitch() {
-    return get<StitchStatus>('/stitch')
+  // ── 🎬 Studio ──
+  async listStudioProjects() {
+    return (await get<{ projects: StudioProjectSummary[] }>('/studio/projects')).projects
   },
-  startStitch(ids: string[], trims?: (StitchTrim | null)[]) {
-    return send<StitchStatus>('/stitch', trims ? { ids, trims } : { ids })
+  createStudioProject(body: { name?: string; clips?: StudioPiece[] }) {
+    return send<StudioProject>('/studio/projects', body)
   },
-  cancelStitch() {
-    return send<StitchStatus>('/stitch/cancel')
+  getStudioProject(id: string) {
+    return get<{ project: StudioProject; sources: Record<string, StudioSource> }>(
+      `/studio/projects/${encodeURIComponent(id)}`,
+    )
   },
+  saveStudioProject(id: string, body: { name?: string; clips?: StudioPiece[] }) {
+    return send<StudioProject>(`/studio/projects/${encodeURIComponent(id)}`, body, 'PUT')
+  },
+  async deleteStudioProject(id: string) {
+    await send<unknown>(`/studio/projects/${encodeURIComponent(id)}`, undefined, 'DELETE')
+  },
+  getStudioSources(ids: string[]) {
+    return send<Record<string, StudioSource>>('/studio/sources', { ids })
+  },
+  exportStudioProject(id: string) {
+    return send<StudioExport>(`/studio/projects/${encodeURIComponent(id)}/export`)
+  },
+  getStudioExport() {
+    return get<StudioExport>('/studio/export')
+  },
+  cancelStudioExport() {
+    return send<StudioExport>('/studio/export/cancel')
+  },
+
+  // ── 📤 Pic drop ──
   getPicdrop() {
     return get<PicdropStatus>('/picdrop')
   },

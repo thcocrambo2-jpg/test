@@ -37,7 +37,10 @@ and the browser Back button walks them.
 
 A feature the licence does not grant is not in `/api/v1/session`'s
 `features` array, so its nav entry is not rendered and its routes answer
-403. The order is data, so changing it does not need a rebuild.
+403. The order is data, so changing it does not need a rebuild. A
+bespoke page that is not a feature of its own names the one that grants
+it (`feature` in `BESPOKE_TABS`): Studio (`/library/studio`) works on
+Gallery videos, so the Gallery grants it.
 
 Two adjacent things are easy to confuse with `category`:
 

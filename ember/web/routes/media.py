@@ -20,7 +20,7 @@ from PIL import Image
 from ember import features
 from ember.web import gallery_index
 from ember.web import likes
-from ember.web import stitch
+from ember.web import studio
 from ember.generation import recipes
 from ember.generation import sources
 from ember.web import tabschema
@@ -334,6 +334,7 @@ def register(api: APIRouter) -> None:
                 continue
             recipes.forget(target)
             likes.forget(gallery_index.key_for(target))
+            studio.forget(gallery_index.key_for(target))
             deleted += 1
         return {"deleted": deleted, "failed": failed}
 
@@ -380,36 +381,6 @@ def register(api: APIRouter) -> None:
             raise HTTPException(500, "The favourites could not be saved.")
         return {"changed": changed, "failed": failed}
 
-    # ── stitch ──────────────────────────────────────────────────────
-
-    gallery_only = [Depends(require_auth),
-                    Depends(require_feature(features.Key.GALLERY))]
-
-    @api.get("/stitch", dependencies=gallery_only)
-    def stitch_status():
-        """The current or last stitch: status, mode, progress, output."""
-        return stitch.status()
-
-    @api.post("/stitch", dependencies=gallery_only)
-    def stitch_start(body: dict = Body(default={})):
-        """Join videos into one: `{"ids": [...]}`, in the order wanted,
-        with an optional `"trims"`: one per id, null or
-        `{"start": s, "end": s|null}`. One trimmed id alone is a trim.
-
-        Returns at once; the stitch runs in the background (stitch.py), and
-        GET /stitch says how it is going. 400 for a request that cannot be
-        stitched, 409 while another one runs."""
-        try:
-            return stitch.start(body.get("ids"), body.get("trims"))
-        except stitch.StitchError as exc:
-            raise HTTPException(400, str(exc))
-        except RuntimeError as exc:
-            raise HTTPException(409, str(exc))
-
-    @api.post("/stitch/cancel", dependencies=gallery_only)
-    def stitch_cancel():
-        return stitch.cancel()
-
     @api.delete("/gallery/{path_id:path}",
                 dependencies=[Depends(require_auth),
                               Depends(require_feature(features.Key.GALLERY))])
@@ -422,6 +393,7 @@ def register(api: APIRouter) -> None:
             raise HTTPException(500, "That file could not be deleted.")
         recipes.forget(target)
         likes.forget(gallery_index.key_for(target))
+        studio.forget(gallery_index.key_for(target))
         return {"ok": True}
 
     @api.get("/recipe/{path_id:path}", dependencies=[Depends(require_auth)])

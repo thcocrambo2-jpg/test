@@ -1,0 +1,701 @@
+/* 🎬 Studio. One column: project bar, preview, transport, timeline, tools.
+   Above the 1101px breakpoint the page body has a definite height and the
+   preview takes whatever the rest leaves; below it the page scrolls and
+   the preview has a height of its own. */
+
+.studio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  height: 100%;
+  min-height: 560px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* ── project bar ───────────────────────────────────────────────────── */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.name {
+  min-width: 0;
+  width: 260px;
+  height: 30px;
+  padding: 0 var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-text);
+  font-size: var(--t-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.name:hover {
+  border-color: var(--c-border);
+}
+
+.name:focus {
+  outline: none;
+  border-color: var(--c-accent);
+  background: var(--c-input);
+}
+
+.saveState {
+  font-size: var(--t-xs);
+  color: var(--c-text-faint);
+}
+
+.saveError {
+  color: var(--c-error);
+}
+
+.exportRow,
+.missing {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-panel);
+  font-size: var(--t-sm);
+}
+
+.exportBar {
+  flex: 1;
+  min-width: 0;
+}
+
+.missing {
+  justify-content: space-between;
+  border-color: var(--c-error-line);
+  background: var(--c-error-soft);
+}
+
+/* ── preview ───────────────────────────────────────────────────────── */
+
+.stage {
+  flex: 1 1 auto;
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-md);
+  background: #000;
+  overflow: hidden;
+}
+
+/* The export's shape, as tall as the stage allows. Where that is too wide
+   the box is capped at the stage's width and the video, fitted inside it,
+   keeps its own shape. */
+.frame {
+  position: relative;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  background: #000;
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.videoOn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.stageEmpty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  color: var(--c-on-media-soft);
+  font-size: var(--t-sm);
+  text-align: center;
+  padding: var(--s-4);
+}
+
+/* ── transport ─────────────────────────────────────────────────────── */
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.clock {
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.clockNow {
+  color: var(--c-text);
+}
+
+.clockTotal {
+  color: var(--c-text-faint);
+}
+
+/* ── timeline ──────────────────────────────────────────────────────── */
+
+.timeline {
+  position: relative;
+  flex: none;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-bg-sunken);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+
+.track {
+  position: relative;
+  height: 96px;
+}
+
+.ruler {
+  position: absolute;
+  top: 0;
+  height: 22px;
+  cursor: pointer;
+}
+
+.tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 5px;
+  background: var(--c-border-strong);
+}
+
+.tickMajor {
+  height: 9px;
+  background: var(--c-text-faint);
+}
+
+.tickLabel {
+  position: absolute;
+  bottom: 10px;
+  left: 3px;
+  font-size: var(--t-2xs);
+  font-family: var(--font-mono);
+  color: var(--c-text-faint);
+  white-space: nowrap;
+}
+
+.row {
+  position: absolute;
+  top: 28px;
+}
+
+.piece {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: var(--r-sm);
+  background: var(--c-panel);
+  box-shadow: inset 0 0 0 1px var(--c-border-strong);
+  overflow: hidden;
+  cursor: pointer;
+  /* A sliver of gap, so two pieces of the same clip read as two. */
+  border-right: 2px solid var(--c-bg-sunken);
+  box-sizing: border-box;
+}
+
+.pieceSelected {
+  overflow: visible;
+  z-index: 2;
+  box-shadow:
+    inset 0 0 0 2px var(--c-accent),
+    0 0 0 1px var(--c-accent);
+}
+
+.pieceMoving {
+  opacity: 0.45;
+}
+
+.pieceMissing {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c-error-soft) 0 8px,
+    transparent 8px 16px
+  );
+  box-shadow: inset 0 0 0 1px var(--c-error-line);
+}
+
+.strip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.tile {
+  flex: none;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  background: #111;
+}
+
+.stripFrame {
+  flex: none;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-color: #111;
+}
+
+.pieceLabel {
+  position: absolute;
+  left: 4px;
+  bottom: 3px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  background: var(--c-media-scrim);
+  color: var(--c-on-media);
+  font-size: var(--t-2xs);
+  font-family: var(--font-mono);
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.handle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 16px;
+  background: var(--c-accent);
+  cursor: ew-resize;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.handle::after {
+  content: '';
+  width: 2px;
+  height: 18px;
+  border-radius: 1px;
+  background: var(--c-text-on-accent);
+  opacity: 0.85;
+}
+
+.handleStart {
+  left: -8px;
+  border-radius: var(--r-sm) 0 0 var(--r-sm);
+}
+
+.handleEnd {
+  right: -8px;
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+
+.dropMark {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--c-accent);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.addFirst {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  padding: 0 var(--s-4);
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-muted);
+  font-size: var(--t-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.addFirst:hover {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--c-text);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -5px;
+  border: 6px solid transparent;
+  border-top-color: var(--c-text);
+}
+
+/* ── tools ─────────────────────────────────────────────────────────── */
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex-wrap: wrap;
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-panel);
+  color: var(--c-text);
+  font-size: var(--t-sm);
+  cursor: pointer;
+  transition: border-color var(--d-fast) var(--e-out);
+}
+
+.tool:hover:not(:disabled) {
+  border-color: var(--c-border-strong);
+  background: var(--c-panel-hover);
+}
+
+.tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toolDanger:not(:disabled) {
+  color: var(--c-error);
+}
+
+.toolIcon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin-left: auto;
+}
+
+.zoom input {
+  width: 120px;
+  accent-color: var(--c-accent);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--c-text-faint);
+}
+
+/* ── project list ──────────────────────────────────────────────────── */
+
+.projects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  max-width: 640px;
+}
+
+.projectsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--s-1);
+}
+
+.projectsTitle {
+  font-size: var(--t-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.projectRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-panel);
+  cursor: pointer;
+}
+
+.projectRow:hover {
+  border-color: var(--c-border-strong);
+}
+
+.projectRowOn {
+  border-color: var(--c-accent);
+}
+
+.projectCover {
+  flex: none;
+  width: 72px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-sm);
+  background: var(--c-bg-sunken);
+  overflow: hidden;
+  font-size: 18px;
+}
+
+.projectCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.projectText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.projectName {
+  font-size: var(--t-sm);
+  font-weight: var(--fw-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projectMeta {
+  font-size: var(--t-xs);
+  color: var(--c-text-faint);
+}
+
+/* ── add clips ─────────────────────────────────────────────────────── */
+
+.pickModal {
+  max-height: min(86vh, 820px);
+  display: flex;
+  flex-direction: column;
+}
+
+.pickBar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--s-3);
+}
+
+.pickSearch {
+  flex: 1;
+  min-width: 140px;
+  height: 30px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-input);
+  color: var(--c-text);
+  font-size: var(--t-sm);
+}
+
+.pickSearch:focus {
+  outline: none;
+  border-color: var(--c-accent);
+}
+
+.pickGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--s-2);
+  max-height: 56vh;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.pickTile {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--c-bg-sunken);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.pickTile img,
+.pickTile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.pickTileOn {
+  border-color: var(--c-accent);
+}
+
+.pickOrder {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: var(--c-accent);
+  color: var(--c-text-on-accent);
+  font-size: var(--t-xs);
+  font-weight: var(--fw-semibold);
+  line-height: 22px;
+}
+
+.pickHeart {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+.pickEnd {
+  grid-column: 1 / -1;
+  height: 1px;
+}
+
+.pickNote {
+  padding: var(--s-3);
+  font-size: var(--t-sm);
+  color: var(--c-text-muted);
+  text-align: center;
+}
+
+.pickFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--c-border);
+}
+
+.pickCount {
+  flex: 1;
+  font-size: var(--t-sm);
+  color: var(--c-text-muted);
+}
+
+/* ── below the desktop breakpoint: the page scrolls ───────────────── */
+
+@media (max-width: 1100px) {
+  .studio {
+    height: auto;
+    min-height: 0;
+  }
+
+  .stage {
+    flex: none;
+    height: 44vh;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Room under the tools for the floating Queue button, which would
+     otherwise sit on top of the zoom. */
+  .studio {
+    padding-bottom: 72px;
+  }
+
+  .name {
+    flex: 1;
+    width: auto;
+  }
+
+  .stage {
+    height: 36vh;
+    border-radius: var(--r-sm);
+  }
+
+  .tools {
+    gap: 4px;
+  }
+
+  /* Icon over label, a thumb-sized grid of tools. */
+  .tool {
+    flex-direction: column;
+    gap: 1px;
+    height: 46px;
+    min-width: 52px;
+    padding: 0 6px;
+    font-size: var(--t-2xs);
+  }
+
+  .toolIcon {
+    font-size: 16px;
+  }
+
+  .zoom {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .zoom input {
+    flex: 1;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  .pickGrid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    max-height: 60vh;
+  }
+}

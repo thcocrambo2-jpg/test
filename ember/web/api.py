@@ -64,6 +64,7 @@ from ember.web.routes import licence
 from ember.web.routes import media
 from ember.web.routes import picdrop
 from ember.web.routes import queue
+from ember.web.routes import studio
 from ember.web.routes import tabs
 from ember.web.routes import uploads
 from ember.web.routes.common import (
@@ -159,6 +160,7 @@ def create_app() -> FastAPI:
     queue.register(api)
     uploads.register(api)
     media.register(api)
+    studio.register(api)
     licence.register(api)
     library.register(api)
     face_lora.register(api)

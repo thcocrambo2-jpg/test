@@ -13,6 +13,8 @@ interface Item {
   route: string
   category: TabCategory
   ready: boolean
+  /** The licence feature that shows it, when not its own key. */
+  feature?: string
 }
 
 /*
@@ -49,7 +51,7 @@ export function Nav() {
 
   const granted = session?.features
   const items: Item[] = [
-    ...schemas.map((schema) => ({
+    ...schemas.map((schema): Item => ({
       key: schema.key,
       label: labelText(schema.label),
       icon: schema.icon,
@@ -60,7 +62,7 @@ export function Nav() {
       ready: true,
     })),
     ...BESPOKE_TABS,
-  ].filter((item) => !granted || granted.includes(item.key))
+  ].filter((item) => !granted || granted.includes(item.feature ?? item.key))
 
   return (
     <nav className={s.nav}>

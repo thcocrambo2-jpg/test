@@ -22,8 +22,8 @@ export const CATEGORY_LABEL: Record<TabCategory, string> = {
 
 export const CATEGORY_ORDER: TabCategory[] = ['generate', 'edit', 'video', 'library']
 
-/** Tabs with no schema-driven form — bespoke pages: Gallery, Prompt Library
- *  and Face LoRA (the last only for licences granting `face_lora`). */
+/** Tabs with no schema-driven form — bespoke pages: Gallery, Studio, Prompt
+ *  Library and Face LoRA (the last only for licences granting `face_lora`). */
 export interface BespokeNavItem {
   key: string
   label: string
@@ -31,6 +31,9 @@ export interface BespokeNavItem {
   category: TabCategory
   route: string
   ready: boolean
+  /** The licence feature that shows it, when not its own key: Studio
+   *  works on Gallery videos, so the Gallery grants it. */
+  feature?: string
 }
 
 export const BESPOKE_TABS: BespokeNavItem[] = [
@@ -41,6 +44,15 @@ export const BESPOKE_TABS: BespokeNavItem[] = [
     category: 'library',
     route: '/library/gallery',
     ready: true,
+  },
+  {
+    key: 'studio',
+    label: 'Studio',
+    icon: '\u{1F3AC}',
+    category: 'library',
+    route: '/library/studio',
+    ready: true,
+    feature: 'gallery',
   },
   {
     key: 'community_prompts',

@@ -12,7 +12,7 @@ way a picture travels as a PIL image: a queued job must not depend on an
 upload that is swept after a few hours, and bytes go when the job does.
 
 ffmpeg and ffprobe are read off PATH, as the Gallery's thumbnails and
-Stitch do. The Docker image has both; without them only a run that has a
+Studio do. The Docker image has both; without them only a run that has a
 video is refused.
 """
 

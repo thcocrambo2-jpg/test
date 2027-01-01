@@ -8,6 +8,7 @@ import { Nav } from '@/features/shell/Nav'
 import { QueuePanel } from '@/features/queue/QueuePanel'
 import { GenerateTab } from '@/features/tabs/GenerateTab'
 import { Gallery } from '@/features/gallery/Gallery'
+import { Studio } from '@/features/studio/Studio'
 import { PromptLibrary } from '@/features/library/PromptLibrary'
 import { FaceLora } from '@/features/facelora/FaceLora'
 import { Pricing } from '@/features/pricing/Pricing'
@@ -67,6 +68,18 @@ export function App() {
               element={
                 <Page title="Gallery" icon="🖼️" blurb="Everything you have made, newest first.">
                   <Gallery />
+                </Page>
+              }
+            />
+            <Route
+              path="/library/studio"
+              element={
+                <Page
+                  title="Studio"
+                  icon="🎬"
+                  blurb="Cut your videos together: trim, split, reorder, export one video."
+                >
+                  <Studio />
                 </Page>
               }
             />

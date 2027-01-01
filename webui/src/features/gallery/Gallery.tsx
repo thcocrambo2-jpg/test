@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import { galleryFeedKey, useGalleryFeed, useSchemas } from '@/api/queries'
@@ -32,7 +33,6 @@ import { recipeToken } from '@/components/SettingsToken'
 import { DOWNLOAD_CONCURRENCY, fetchBlob, pool, saveEntries } from './download'
 import { Lightbox } from './Lightbox'
 import { useNear, useSelection } from './selection'
-import { MAX_STITCH, StitchPanel } from './StitchPanel'
 import { COLUMN, Tile, tileHeight, type Density } from './Tile'
 import { Uploads } from './Uploads'
 import s from './gallery.module.css'
@@ -147,6 +147,7 @@ function Generated({
   const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } = feed
   const queryClient = useQueryClient()
   const toast = useToast()
+  const navigate = useNavigate()
   const confirm = useConfirm()
   const { data: schemas } = useSchemas()
 
@@ -172,15 +173,12 @@ function Generated({
    * not kept across tab switches. It spans everything loaded. */
   const { selected, setSelected, toggle, clear } = useSelection(items)
   const [busy, setBusy] = useState<null | 'download' | 'delete'>(null)
-  /* 🎞️ Stitch: the selected videos, in grid order, handed to the panel
-   * when it opens. A copy, so the panel's order is not reset by a refetch. */
-  const [stitchClips, setStitchClips] = useState<MediaItem[] | null>(null)
 
   const selecting = selected.size > 0
   /* What the selection bar's heart does: un-heart only when every picked
    * file already has one, so a mixed selection is liked whole. */
   const allLiked = selecting && (items ?? []).every((item) => !selected.has(item.id) || item.liked)
-  /* Only the videos in a selection can be stitched; pictures are left out. */
+  /* Only the videos in a selection go to Studio; pictures are left out. */
   const selectedVideos = (items ?? []).filter((item) => selected.has(item.id) && item.kind === 'video')
 
   /* What the lightbox has been shown, kept for as long as it is open, so a
@@ -531,17 +529,16 @@ function Generated({
                 <Button
                   size="sm"
                   variant="ghost"
-                  disabled={busy !== null || selectedVideos.length > MAX_STITCH}
-                  onClick={() => setStitchClips(selectedVideos)}
-                  title={
-                    selectedVideos.length > MAX_STITCH
-                      ? `At most ${MAX_STITCH} videos in one stitch`
-                      : selectedVideos.length === 1
-                        ? 'Trim this video into a shorter copy'
-                        : `Trim and join these ${selectedVideos.length} videos into one`
+                  disabled={busy !== null}
+                  onClick={() =>
+                    navigate('/library/studio', {
+                      // In grid order, which is the order they were made.
+                      state: { add: selectedVideos.map((item) => item.id) },
+                    })
                   }
+                  title={`Open ${selectedVideos.length === 1 ? 'this video' : `these ${selectedVideos.length} videos`} in Studio, a new project`}
                 >
-                  {selectedVideos.length === 1 ? '✂️ Trim' : '🎞️ Stitch'}
+                  🎬 Studio
                 </Button>
               )}
               <Button
@@ -732,7 +729,6 @@ function Generated({
         ) : null}
       </div>
 
-      <StitchPanel open={stitchClips !== null} clips={stitchClips ?? []} onClose={() => setStitchClips(null)} />
 
       {viewIndex >= 0 && (
         <Lightbox

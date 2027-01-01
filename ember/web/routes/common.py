@@ -20,6 +20,7 @@ from PIL import Image
 from ember import features
 from ember.web import gallery_index
 from ember.web import likes
+from ember.web import studio
 from ember.generation import queue as jobqueue
 from ember.generation import recipes
 from ember.generation import ref_video
@@ -316,6 +317,12 @@ def _media(path, recipe=None) -> dict:
         "createdAt": "",
         "liked": likes.is_liked(key),
     }
+    if is_video:
+        # Made by a Studio export: the project it came from, so the
+        # Gallery can offer to open it again.
+        project = studio.project_of(key)
+        if project:
+            row["studio"] = project
     try:
         stat = Path(path).stat()
         row["createdAt"] = time.strftime(
