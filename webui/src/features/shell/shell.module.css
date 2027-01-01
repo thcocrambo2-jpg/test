@@ -173,11 +173,13 @@
 
 /* -------------------------------------------------------------------- main */
 
+/* The whole width beside the nav, at any screen size. The pages are
+   mostly pictures and video, which only gain from the room; the ones that
+   are mostly text (Pricing, Face LoRA) cap their own width. */
 .main {
   grid-area: main;
   padding: var(--s-5);
   min-width: 0;
-  max-width: var(--w-content);
   width: 100%;
 }
 
@@ -261,6 +263,11 @@
 
 /* ------------------------------------------------------------------ footer */
 
+/* The right end is kept clear for the floating Queue button, which is
+   fixed to the window's bottom-right corner and would otherwise sit on the
+   chips there. `--queue-launcher-width` is the button's measured width
+   (QueuePanel), so the room follows it from "Queue" to "Queue 20 running":
+   its offset from the window edge, its width, and a gap. */
 .footer {
   grid-area: footer;
   display: flex;
@@ -269,6 +276,7 @@
   gap: var(--s-4);
   flex-wrap: wrap;
   padding: var(--s-3) var(--s-5);
+  padding-right: calc(var(--s-5) + var(--queue-launcher-width, 0px) + var(--s-3));
   border-top: 1px solid var(--c-border);
   background: var(--c-bg);
   font-size: var(--t-xs);

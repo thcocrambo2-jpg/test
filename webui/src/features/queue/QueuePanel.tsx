@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSchemas } from '@/api/queries'
 import { BESPOKE_TABS } from '@/lib/nav'
@@ -23,6 +23,24 @@ const LANE_NAMES: Record<string, string> = { comfy: 'Main', wan: 'Wan Video' }
  */
 export function QueuePanel() {
   const [open, setOpen] = useState(false)
+  const launcherRef = useRef<HTMLButtonElement>(null)
+
+  /* The button floats over the window's bottom-right corner. Its width,
+   * which changes with what it says, is published as a CSS variable so the
+   * footer can keep that corner clear (shell.module.css, .footer). */
+  useLayoutEffect(() => {
+    const el = launcherRef.current
+    if (!el) return
+    const root = document.documentElement
+    const publish = () => root.style.setProperty('--queue-launcher-width', `${Math.ceil(el.offsetWidth)}px`)
+    publish()
+    const observer = new ResizeObserver(publish)
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--queue-launcher-width')
+    }
+  }, [])
   const jobs = useQueue((state) => state.jobs)
   const clearFinished = useQueue((state) => state.clearFinished)
   const frozen = useQueue((state) => state.frozen)
@@ -59,6 +77,7 @@ export function QueuePanel() {
   return (
     <>
       <button
+        ref={launcherRef}
         type="button"
         className={cx(s.launcher, live.length > 0 && s.launcherLive, frozen && s.launcherFrozen)}
         onClick={() => setOpen(true)}

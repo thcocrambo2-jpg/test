@@ -1,8 +1,14 @@
+/* A marketing page, laid out for a reading width: capped and centred, so a
+   very wide window does not pull its feature rows apart (the app shell
+   itself fills the window). */
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--s-16);
   padding-bottom: var(--s-16);
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
 }
 
 /* -------------------------------------------------------------------- hero */
