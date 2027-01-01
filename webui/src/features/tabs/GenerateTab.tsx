@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { LoraSpec, ModelRow, SizeFromImage, TabSchema } from '@/api/types'
 import { useNavigate } from 'react-router-dom'
-import { useAppCatalog, useModels, useSchemas } from '@/api/queries'
+import { useAppCatalog, useModels, useSchemas, useSession } from '@/api/queries'
 import { useImageSize } from '@/components/fields'
 import { TwoColumn } from '@/components/TwoColumn'
 import { SchemaForm } from '@/components/SchemaForm'
@@ -133,11 +133,14 @@ export function GenerateTab({ schema }: { schema: TabSchema }) {
   const waiting = runs.filter(isLive).length
   /* Jobs already waiting in this tab's lane, from any tab — the ones a
    * "Generate next" would jump. With none, plain Generate already runs
-   * next, so the second button is not offered. */
+   * next, so the second button is not offered. Nor is it to a guest, whose
+   * jobs are ahead of everybody else's already. */
+  const visiting = useSession().data?.guest ?? false
   const lineLength = useQueue(
     (state) =>
-      state.jobs.filter((other) => other.status === 'queued' && other.lane === schema.lane)
-        .length,
+      visiting
+        ? 0
+        : state.jobs.filter((other) => other.status === 'queued' && other.lane === schema.lane).length,
   )
 
   /* The line under the Model dropdown — variant, its step and CFG defaults,
@@ -446,7 +449,7 @@ export function GenerateTab({ schema }: { schema: TabSchema }) {
   // The shortcut the footer advertises. Bound while this tab is mounted and
   // unbound when it is not, so it always runs the tab you are looking at.
   useSubmitHotkey((next) => {
-    if (!submitting && !short) void submit(next)
+    if (!submitting && !short) void submit(next && !visiting)
   })
 
   return (

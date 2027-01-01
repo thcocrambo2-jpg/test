@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 from ember.licensing import catalog as assets
 from ember import features
+from ember import guest
 from ember.generation import loras
 from ember.generation import sources
 
@@ -181,7 +182,13 @@ class Field:
     feature: Any = None
 
     def available(self) -> bool:
-        """True unless the field needs a feature this licence lacks."""
+        """True unless the field needs a feature this licence lacks.
+
+        Saving a preset changes what everybody is offered, so a guest has
+        neither half of it (ember/guest.py), whatever the licence says.
+        """
+        if guest.active() and self.name in ("save_preset", "preset_name"):
+            return False
         return self.feature is None or features.enabled(self.feature)
 
     def options(self) -> tuple:
@@ -481,7 +488,9 @@ class TabSchema:
             "presetTab": self.preset_tab,
             "presetNote": self.preset_note,
             "modelRegistry": self.model_registry,
-            "autoprompt": self.autoprompt,
+            # It spends the owner's OpenRouter credit, and its key box can
+            # arrive filled in, so a guest is not offered it.
+            "autoprompt": self.autoprompt and not guest.active(),
             "fields": [f.to_json() for f in self.named() if f.available()],
             "groups": [g.to_json() for g in self.groups],
             "lora": _tail_json(tail),

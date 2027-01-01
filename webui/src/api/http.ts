@@ -16,6 +16,7 @@ import type {
   StudioProjectSummary,
   StudioSource,
   GalleryPage,
+  GuestLinkStatus,
   PresetList,
   PromptPage,
   PromptQuery,
@@ -506,6 +507,17 @@ export const httpClient: ApiClient = {
   },
   stopPicdrop() {
     return send<PicdropStatus>('/picdrop/stop')
+  },
+
+  // ── 👥 Guest link ──
+  getGuestLink() {
+    return get<GuestLinkStatus>('/guest')
+  },
+  startGuestLink() {
+    return send<GuestLinkStatus>('/guest/start')
+  },
+  stopGuestLink() {
+    return send<GuestLinkStatus>('/guest/stop')
   },
 }
 

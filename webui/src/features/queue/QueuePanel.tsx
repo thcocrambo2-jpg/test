@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useSchemas } from '@/api/queries'
+import { useSchemas, useSession } from '@/api/queries'
 import { BESPOKE_TABS } from '@/lib/nav'
 import type { JobMove } from '@/api/types'
 import { heldLine, isLive, useQueue, waitingLine, type Job } from '@/store/queue'
@@ -47,6 +47,10 @@ export function QueuePanel() {
   const setFrozen = useQueue((state) => state.setFrozen)
   const toast = useToast()
   const [freezing, setFreezing] = useState(false)
+  // On the guest link the queue can be read, and one's own jobs cancelled;
+  // the rest of its controls are the owner's.
+  const { data: session } = useSession()
+  const visiting = session?.guest ?? false
 
   const live = jobs.filter(isLive)
   const failed = jobs.filter((job) => job.status === 'error' && !job.errorDismissed)
@@ -107,7 +111,7 @@ export function QueuePanel() {
                 Queue{jobs.length > 0 ? ` · ${jobs.length}` : ''}
               </span>
               <span className={s.panelHeadActions}>
-                {(frozen || canFreeze) && (
+                {!visiting && (frozen || canFreeze) && (
                   <Button
                     size="sm"
                     variant={frozen ? 'primary' : 'ghost'}
@@ -181,7 +185,7 @@ export function QueuePanel() {
               )}
             </div>
 
-            {jobs.some((job) => !isLive(job)) && (
+            {!visiting && jobs.some((job) => !isLive(job)) && (
               <div className={s.panelFoot}>
                 <Button size="sm" block onClick={clearFinished}>
                   Clear finished
@@ -205,6 +209,8 @@ function useOpenJob(job: Job, onNavigate: () => void) {
     schemas?.find((schema) => schema.key === job.tabKey)?.route ??
     BESPOKE_TABS.find((item) => item.key === job.tabKey)?.route
   return () => {
+    // Somebody else's job, as a guest sees it, came from no tab here.
+    if (!job.tabKey) return
     select(job.tabKey, job.id)
     if (route) navigate(route)
     onNavigate()
@@ -351,9 +357,10 @@ function WaitingRow({
 }) {
   const cancel = useQueue((state) => state.cancel)
   const open = useOpenJob(job, onNavigate)
+  const visiting = useSession().data?.guest ?? false
   // A row the server has not named a lane for yet is the click from a
   // moment ago; it gets its controls with the next snapshot.
-  const movable = job.lane !== ''
+  const movable = job.canMove && job.lane !== ''
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return
@@ -405,7 +412,10 @@ function WaitingRow({
         <span className={cx(s.place, place === 1 && s.placeNext)}>{place}</span>
         <div className={s.qBody}>
           <div className={s.jobHead}>
-            <span className={s.jobTab}>{job.tabLabel}</span>
+            <span className={s.jobTab}>
+                {job.tabLabel}
+                {job.guest && !visiting && <span className={s.laneTag}>Guest</span>}
+              </span>
             <span className={s.jobTime}>
               {relativeTime(new Date(job.startedAt).toISOString())}
             </span>
@@ -426,16 +436,18 @@ function WaitingRow({
               </Button>
             )}
             <span className={s.spacer} />
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={(event) => {
-                event.stopPropagation()
-                cancel(job.id)
-              }}
-            >
-              Cancel
-            </Button>
+            {job.canCancel && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  cancel(job.id)
+                }}
+              >
+                Cancel
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -450,6 +462,7 @@ function HeldRow({ job, onNavigate }: { job: Job; onNavigate: () => void }) {
   const move = useQueue((state) => state.move)
   const toast = useToast()
   const open = useOpenJob(job, onNavigate)
+  const visiting = useSession().data?.guest ?? false
 
   return (
     <div
@@ -468,7 +481,10 @@ function HeldRow({ job, onNavigate }: { job: Job; onNavigate: () => void }) {
         </span>
         <div className={s.qBody}>
           <div className={s.jobHead}>
-            <span className={s.jobTab}>{job.tabLabel}</span>
+            <span className={s.jobTab}>
+                {job.tabLabel}
+                {job.guest && !visiting && <span className={s.laneTag}>Guest</span>}
+              </span>
             <span className={s.jobTime}>
               {relativeTime(new Date(job.startedAt).toISOString())}
             </span>
@@ -511,6 +527,7 @@ function JobRow({ job, onNavigate }: { job: Job; onNavigate: () => void }) {
   const cancel = useQueue((state) => state.cancel)
   const eta = useEta(job.status === 'running', job.etaAt)
   const open = useOpenJob(job, onNavigate)
+  const visiting = useSession().data?.guest ?? false
 
   const dot =
     job.status === 'running'
@@ -534,7 +551,10 @@ function JobRow({ job, onNavigate }: { job: Job; onNavigate: () => void }) {
       }}
     >
       <div className={s.jobHead}>
-        <span className={s.jobTab}>{job.tabLabel}</span>
+        <span className={s.jobTab}>
+                {job.tabLabel}
+                {job.guest && !visiting && <span className={s.laneTag}>Guest</span>}
+              </span>
         <span className={s.jobTime}>
           {relativeTime(new Date(job.startedAt).toISOString())}
         </span>
@@ -556,7 +576,7 @@ function JobRow({ job, onNavigate }: { job: Job; onNavigate: () => void }) {
           <span className={cx(s.statusDot, dot)} aria-hidden />
           <span className={s.jobStatusLine}>{job.error ?? job.statusText}</span>
         </span>
-        {isLive(job) ? (
+        {isLive(job) && !job.canCancel ? null : isLive(job) ? (
           <Button
             size="sm"
             variant="ghost"

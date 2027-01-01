@@ -32,12 +32,16 @@ import urllib.request
 from pathlib import Path
 
 from ember.logs import log
-from ember.settings import PICDROP, TEMP_DIR
+from ember.settings import GUEST_LINK, PICDROP, TEMP_DIR
 
 # Where the quick tunnel URL appears in cloudflared's own output. It
 # writes it to stderr in a box of ASCII art, so this is a search rather
 # than a parse.
-TUNNEL_URL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+# The name is not always one label: some come back as
+# https://<words>.z1.trycloudflare.com. api.trycloudflare.com is the service
+# cloudflared asks for a name, and only ever appears in its errors.
+TUNNEL_URL = re.compile(
+    r"https://(?!api\.)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.trycloudflare\.com")
 
 # cloudflared has one release asset per platform and the names are stable.
 # Keyed on sys.platform, which is "win32" on every Windows build and
@@ -174,6 +178,14 @@ def serve(port: int = 7860, host: str = "0.0.0.0", tunnel: bool = True,
                         "app is still running on %s", exc, url)
     announce(url, api.TOKEN)
 
+    # The guest link: the same app on its own port and quick tunnel. After
+    # the app's own link is out, like Pic drop; start() never raises.
+    from ember.web import guestlink
+
+    guestlink.configure(app, start_tunnel if tunnel else None)
+    if GUEST_LINK:
+        guestlink.start()
+
     # Pic drop: its own port and quick tunnel, for admin licences only.
     # An admin starts it from the header (routes/picdrop.py); with
     # EMBER_PICDROP=1 it starts here, after the app's link is out so it can
@@ -197,6 +209,7 @@ def serve(port: int = 7860, host: str = "0.0.0.0", tunnel: bool = True,
     finally:
         server.should_exit = True
         picdrop.stop()
+        guestlink.stop()
         if proc is not None:
             proc.terminate()
 

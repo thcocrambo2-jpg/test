@@ -238,7 +238,7 @@ webui:
 webui-dev:
 	@cd webui && npm run dev
 
-# Cheap, credential-free, and a dependency of both build targets. Six
+# Cheap, credential-free, and a dependency of both build targets. Seven
 # checks, one gate — widened rather than given its own target so that
 # `compile` and `release` keep their single prerequisite:
 #
@@ -253,6 +253,8 @@ webui-dev:
 #                     every per-tab route must answer 403 and not 404,
 #                     and granting one feature must open exactly one
 #                     tab. See docs/development/checks.md.
+#   check_guest       on the guest link, somebody else's upload, output or
+#                     prompt must not be reachable by any route.
 #   check_config      every configuration value against its recorded
 #                     value, wherever the module holding it now lives, so
 #                     a constant cannot quietly change while being moved.
@@ -271,6 +273,7 @@ check-args:
 	@python3 scripts/check_build_args.py
 	python3 scripts/check_webui.py
 	python3 scripts/check_routes.py
+	python3 scripts/check_guest.py
 	python3 scripts/check_config.py
 	python3 scripts/check_imports.py
 	python3 scripts/check_docs.py

@@ -3,6 +3,7 @@ import { useSession } from '@/api/queries'
 import { Button, Pill, Skeleton } from '@/components/ui'
 import { useTheme } from '@/theme/useTheme'
 import { daysUntil, formatDate } from '@/lib/util'
+import { GuestLinkButton } from './GuestLinkButton'
 import { PicdropButton } from './PicdropButton'
 import s from './shell.module.css'
 
@@ -61,6 +62,7 @@ export function Header() {
           </>
         )}
 
+        {session?.guestLink && <GuestLinkButton />}
         {session?.isAdmin && <PicdropButton />}
 
         <Button

@@ -41,6 +41,7 @@ step 2 still reaches all of them.
 from dataclasses import dataclass
 from enum import Enum
 
+from ember import guest
 from ember.logs import log
 
 
@@ -356,7 +357,8 @@ def enabled(key: str | Key) -> bool:
     if key not in BY_KEY:
         log.warning("Unknown feature %r treated as disabled", key)
         return False
-    return state.get(key, False)
+    # An add-on gates a field, not a tab, so it follows the tab it is on.
+    return state.get(key, False) and (key in ADDONS or guest.allows(key))
 
 
 def label_for(key: str | Key) -> str:
@@ -417,7 +419,8 @@ def enabled_needing(group: str) -> tuple[Key, ...]:
 def enabled_keys() -> tuple[Key, ...]:
     """Enabled feature keys, in registry order."""
     state = _state()
-    return tuple(f.key for f in FEATURES if state.get(f.key))
+    return tuple(f.key for f in FEATURES
+                 if state.get(f.key) and guest.allows(f.key))
 
 
 def summary() -> str:

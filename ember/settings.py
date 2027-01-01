@@ -25,6 +25,10 @@ Every environment variable the app reads, in one place:
     EMBER_LICENSE_GRACE         seconds tolerated with no licence server
     EMBER_SHOWCASE_URL          public bucket holding the pricing page's images
     EMBER_UI_REQUIRE_TOKEN      1 demands the UI token in the URL fragment
+    EMBER_UI_KEY                a fixed UI token, instead of a new one per start
+    EMBER_GUEST_LINK            1 opens a second link that sees only its own work
+    EMBER_GUEST_TABS            the tabs the guest link offers
+    EMBER_GUEST_MAX_JOBS        unfinished jobs the guest may have at once
     EMBER_SKIP_LAUNCH           start everything, then stop before serving
     EMBER_PODCHECK              0 skips the startup pod check, 1 forces it
     EMBER_PICDROP               1 starts Pic drop at boot (admin licences only)
@@ -344,6 +348,37 @@ LIBRARY_DIR = WORKING_DIR / "library"
 # up front, so a link that lost its fragment still opens; set
 # EMBER_UI_REQUIRE_TOKEN=1 to put the gate back. See web/api.py.
 UI_REQUIRE_TOKEN = bool(_env("UI_REQUIRE_TOKEN"))
+
+# A fixed UI token. Unset, each start makes a new one, which is right for a
+# link people open and wrong for a script that has to send it: set this to
+# keep the same key across restarts. Anything shorter than 16 characters is
+# ignored, so a guessable key cannot be set by mistake. One spelling.
+UI_KEY = (os.environ.get("EMBER_UI_KEY") or "").strip()
+if len(UI_KEY) < 16:
+    UI_KEY = ""
+
+# The guest link (ember/web/guestlink.py): the same app on a second port
+# and quick tunnel, for somebody who should see only their own uploads and
+# outputs. Admin licences only. While it is set the owner's link demands its key too. GUEST_TABS
+# are feature keys; one this licence does not grant stays closed. One
+# spelling each. See docs/features/guest-link.md.
+GUEST_LINK = (os.environ.get("EMBER_GUEST_LINK") or "").strip().lower() in (
+    "1", "true", "yes", "on")
+GUEST_TABS = tuple(
+    key.strip() for key in (os.environ.get("EMBER_GUEST_TABS")
+                            or "krea_v2_t2i,minimax_r2v").split(",")
+    if key.strip())
+
+
+def _guest_max_jobs(raw: str | None) -> int:
+    """EMBER_GUEST_MAX_JOBS, 1 to 100; 5 when unset or not a number."""
+    try:
+        return max(1, min(100, int(raw or 5)))
+    except ValueError:
+        return 5
+
+
+GUEST_MAX_JOBS = _guest_max_jobs(os.environ.get("EMBER_GUEST_MAX_JOBS"))
 
 # Do everything a normal start does — licence, catalogue, bootstrap,
 # downloads, ComfyUI — and then stop instead of serving. What a pod that is
