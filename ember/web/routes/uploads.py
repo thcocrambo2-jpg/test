@@ -10,7 +10,10 @@ import uuid
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 
-from ember.web.routes.common import OWN_SUFFIX, UPLOADS, require_auth
+from ember import guest
+from ember.web.routes.common import (
+    GUEST_SUFFIX, OWN_SUFFIX, UPLOADS, require_auth,
+)
 
 # An upload nothing has claimed within this long is abandoned — a page
 # closed between choosing an image and pressing Generate. Swept lazily on
@@ -64,6 +67,8 @@ def register(api: APIRouter) -> None:
                         413, "That file is larger than %d MB."
                              % (MAX_UPLOAD // (1024 * 1024)))
                 handle.write(chunk)
+        if guest.active():
+            (UPLOADS / (upload_id + GUEST_SUFFIX)).touch()
         if origin == "own":
             (UPLOADS / (upload_id + OWN_SUFFIX)).touch()
         return {"id": upload_id, "size": size,

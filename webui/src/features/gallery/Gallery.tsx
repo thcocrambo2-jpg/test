@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
-import { galleryFeedKey, useGalleryFeed, useSchemas } from '@/api/queries'
+import { galleryFeedKey, useGalleryFeed, useSchemas, useSession } from '@/api/queries'
 import type { GalleryOrder, GalleryPage, MediaItem, MediaKind } from '@/api/types'
 import {
   Alert,
@@ -146,6 +146,7 @@ function Generated({
   const feed = useGalleryFeed(kind, likedOnly, query, order)
   const { data, isLoading, error, hasNextPage, isFetchingNextPage, fetchNextPage } = feed
   const queryClient = useQueryClient()
+  const visiting = useSession().data?.guest ?? false
   const toast = useToast()
   const navigate = useNavigate()
   const confirm = useConfirm()
@@ -525,7 +526,7 @@ function Generated({
               >
                 <DownloadIcon /> Download
               </Button>
-              {selectedVideos.length >= 1 && (
+              {selectedVideos.length >= 1 && !visiting && (
                 <Button
                   size="sm"
                   variant="ghost"

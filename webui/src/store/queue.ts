@@ -70,6 +70,12 @@ export interface Job {
   revision: number
   /** Waiting but frozen: no worker takes it until it is released. */
   held: boolean
+  /** Queued on the guest link. */
+  guest: boolean
+  /** Whether this browser may stop it, and reorder it. Neither on the
+   *  owner's jobs as a guest sees them. */
+  canCancel: boolean
+  canMove: boolean
 }
 
 /** How the app is learning about the queue right now.
@@ -198,6 +204,9 @@ function merge(row: QueueJob, previous: Job | undefined): Job {
     prompt: previous?.prompt ?? (row.title === '—' ? '' : row.title),
     revision: row.revision,
     held: row.status === 'queued' && (row.held ?? false),
+    guest: row.guest ?? false,
+    canCancel: row.canCancel ?? true,
+    canMove: row.canMove ?? true,
     etaAt: typeof row.eta === 'number' ? Date.now() + row.eta * 1000 : null,
     startedAt: previous?.startedAt ?? row.submitted * 1000,
     endedAt:
@@ -324,9 +333,11 @@ export const useQueue = create<QueueState>((set, get) => {
           .map((row) => merge(row, known.get(row.id)))
         // A job this browser submitted a moment ago may not be in the
         // snapshot yet, and a job the server has aged out of its 20-deep
-        // history is still worth showing in the run picker.
+        // history is still worth showing in the run picker. Somebody else's
+        // job is not: a guest is told of those only while they are in the
+        // line, so one that has left it is over, not merely forgotten.
         const seen = new Set(jobs.map((job) => job.id))
-        const orphans = state.jobs.filter((job) => !seen.has(job.id))
+        const orphans = state.jobs.filter((job) => !seen.has(job.id) && job.canCancel)
         return {
           jobs: trim([...jobs, ...orphans]),
           frozen: event.queue.frozen ?? jobs.some((job) => job.held),
@@ -559,6 +570,9 @@ export const useQueue = create<QueueState>((set, get) => {
               prompt,
               revision: 0,
               held: false,
+              guest: false,
+              canCancel: true,
+              canMove: true,
               etaAt: null,
               startedAt: Date.now(),
               endedAt: null,
@@ -593,6 +607,9 @@ export const useQueue = create<QueueState>((set, get) => {
               prompt,
               revision: 0,
               held: false,
+              guest: false,
+              canCancel: true,
+              canMove: true,
               etaAt: null,
               startedAt: Date.now(),
               endedAt: Date.now(),

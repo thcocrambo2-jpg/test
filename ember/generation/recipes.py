@@ -177,7 +177,7 @@ def _compact() -> None:
 # ── the current job ───────────────────────────────────────────────────────
 
 def begin(tab: str, tab_label: str, tab_id: str, fields,
-          preset: str = "") -> None:
+          preset: str = "", guest: bool = False) -> None:
     """This thread is now generating for `tab`, with these control values.
 
     `fields` is [[label, value], ...] in the tab's own input order — see
@@ -186,12 +186,18 @@ def begin(tab: str, tab_label: str, tab_id: str, fields,
     `preset` is the preset the form started from, or "" for none. Context
     rather than a setting, kept so loading the recipe can point the
     dropdown back at it; the controls themselves are all in `fields`.
+
+    `guest` marks what this job writes as the guest's (ember/guest.py).
+    The recipe is the only record of whose a file is, so a file with none
+    is the owner's.
     """
     _CURRENT.recipe = {
         "tab": str(tab), "tab_label": tab_label, "tab_id": tab_id,
         "fields": [[str(label), value] for label, value in fields],
         "seed": None, "preset": str(preset or ""),
     }
+    if guest:
+        _CURRENT.recipe["guest"] = True
 
 
 def end() -> None:
@@ -246,7 +252,8 @@ def replace(recipe: dict) -> None:
     is the shape begin() builds. A no-op off a generation thread.
     """
     if active():
-        _CURRENT.recipe = dict(recipe)
+        whose = {k: v for k, v in _CURRENT.recipe.items() if k == "guest"}
+        _CURRENT.recipe = {**recipe, **whose}
 
 
 def key_for(path) -> str | None:
@@ -307,7 +314,25 @@ def get(key: str) -> dict | None:
         return _load().get(key)
 
 
-def source_use_counts() -> dict[str, int]:
+def is_guest(path) -> bool:
+    """Whether a generated file was made on the guest link."""
+    return bool((for_path(path) or {}).get("guest"))
+
+
+def guest_keys() -> set[str]:
+    """The keys of every generated file made on the guest link."""
+    with _LOCK:
+        return {key for key, row in _load().items() if row.get("guest")}
+
+
+def owner_uses(name: str) -> bool:
+    """Whether a file the owner made names this kept source."""
+    with _LOCK:
+        rows = _load()
+        return any(not rows[key].get("guest") for key in keys_using([name]))
+
+
+def source_use_counts(guest_only: bool = False) -> dict[str, int]:
     """{kept source name: how many generated files' recipes name it}.
 
     One pass over the store, for the Gallery's Uploads section, which
@@ -316,7 +341,8 @@ def source_use_counts() -> dict[str, int]:
     `keys_using` looks: in every field value, lists included.
     """
     with _LOCK:
-        rows = list(_load().values())
+        rows = [row for row in _load().values()
+                if row.get("guest") or not guest_only]
     counts: dict[str, int] = {}
     for row in rows:
         named = set()

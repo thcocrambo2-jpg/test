@@ -51,6 +51,16 @@ of their own. So the browser says which uploads were the user's own files
 with when each was last used. That list is a view, not an owner: a name
 on it whose file the sweep removed is simply not listed.
 
+Guests
+------
+`guest.json` is the same kind of list for the guest link (ember/guest.py):
+every picture a guest submitted, and whether it was their own file. While
+a guest is asking, `path()` answers only for names on it, and the upload
+lists are read from it. Their own files go on the owner's list as well.
+Because files are named by content, one picture can be both people's, so
+an entry also records whether the owner had it too (`shared`), and a guest
+deleting a shared picture only takes it off their list.
+
 Imports nothing from the web layer, like `recipes`: the recipe store has
 to be able to call `sweep()`.
 """
@@ -66,6 +76,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from ember import guest
 from ember.logs import log
 from ember.settings import OUTPUT_DIR
 
@@ -74,6 +85,9 @@ SOURCES_DIR = OUTPUT_DIR / ".sources"
 # {kept name: when it was last submitted} for the user's own uploads. See
 # "Recent uploads" above. Not a name `_NAME` matches, so a sweep skips it.
 UPLOADS_FILE = SOURCES_DIR / "uploads.json"
+
+# {kept name: {"at", "own", "shared"}}. See "Guests" above.
+GUEST_FILE = SOURCES_DIR / "guest.json"
 
 # The strip's thumbnails, made on first ask. The gallery's size and
 # quality, so the two strips under an input are drawn alike.
@@ -133,8 +147,11 @@ def keep(src, fmt: str | None) -> str | None:
 
 
 def path(name) -> Path | None:
-    """The file a kept name refers to, or None if it is not one or is gone."""
+    """The file a kept name refers to, or None if it is not one, is gone, or
+    is not one the guest asking ever used."""
     if not isinstance(name, str) or not _NAME.match(name):
+        return None
+    if guest.active() and name not in _read_guest():
         return None
     target = SOURCES_DIR / name
     return target if target.is_file() else None
@@ -199,6 +216,46 @@ def _write_uploads(data: dict) -> None:
     os.replace(tmp, UPLOADS_FILE)
 
 
+def _read_guest() -> dict:
+    """guest.json, or {} when there is none or it is not readable."""
+    try:
+        data = json.loads(GUEST_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {name: row for name, row in data.items()
+            if _NAME.match(str(name)) and isinstance(row, dict)
+            and isinstance(row.get("at"), (int, float))}
+
+
+def _write_guest(data: dict) -> None:
+    """Rewrite guest.json, aside and renamed."""
+    SOURCES_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = GUEST_FILE.with_name(GUEST_FILE.name + ".%d.part" % os.getpid())
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(tmp, GUEST_FILE)
+
+
+def note_guest(name: str, own: bool) -> None:
+    """Record that a guest submitted the picture kept as `name`; `own` when
+    it came off their disk. Call before `note_upload`. Never raises: a
+    picture missing here is one the guest cannot load back, nothing worse.
+    """
+    if not _NAME.match(str(name)):
+        return
+    try:
+        with _LOCK:
+            data = _read_guest()
+            row = data.get(name) or {"own": False,
+                                     "shared": name in _read_uploads()}
+            row.update(at=time.time(), own=bool(own or row["own"]))
+            data[name] = row
+            _write_guest(data)
+    except OSError as exc:
+        log.warning("Could not note the guest's picture %s: %s", name, exc)
+
+
 def note_upload(name: str) -> None:
     """Put a kept name on the Recent uploads list, or move it to the front.
 
@@ -212,6 +269,11 @@ def note_upload(name: str) -> None:
             data = _read_uploads()
             data[name] = time.time()
             _write_uploads(data)
+            if not guest.active():
+                theirs = _read_guest()
+                if name in theirs and not theirs[name].get("shared"):
+                    theirs[name]["shared"] = True
+                    _write_guest(theirs)
     except OSError as exc:
         log.warning("Could not note the upload %s: %s", name, exc)
 
@@ -229,10 +291,19 @@ def forget_upload(name: str) -> None:
         log.warning("Could not forget the upload %s: %s", name, exc)
 
 
+def _listed() -> dict:
+    """{name: last used} of the uploads to list for whoever is asking.
+    Caller holds _LOCK."""
+    if not guest.active():
+        return _read_uploads()
+    return {name: row["at"] for name, row in _read_guest().items()
+            if row.get("own")}
+
+
 def recent_uploads(limit: int) -> list[tuple[str, float]]:
     """(name, last used) for the user's own uploads still kept, newest first."""
     with _LOCK:
-        data = _read_uploads()
+        data = _listed()
     rows = sorted(data.items(), key=lambda row: row[1], reverse=True)
     return [(name, at) for name, at in rows
             if (SOURCES_DIR / name).is_file()][:limit]
@@ -241,12 +312,12 @@ def recent_uploads(limit: int) -> list[tuple[str, float]]:
 def all_uploads() -> list[tuple[str, float]]:
     """Every one of the user's own uploads still kept, newest first."""
     with _LOCK:
-        data = _read_uploads()
+        data = _listed()
     rows = sorted(data.items(), key=lambda row: row[1], reverse=True)
     return [(name, at) for name, at in rows if (SOURCES_DIR / name).is_file()]
 
 
-def delete_upload(name) -> bool:
+def delete_upload(name, keep_file: bool = False) -> bool:
     """Delete one of the user's own uploads for good: off the Recent
     uploads list, and the kept file and its thumbnail off the disk.
 
@@ -260,11 +331,24 @@ def delete_upload(name) -> bool:
     fed back in, or a pose, is kept in the same folder but is not the
     user's upload to throw away. False when the name is not one, or when
     the disk said no.
+
+    A guest's delete takes the picture off their list, and deletes it for
+    good unless the owner has it too: `shared`, or `keep_file`, which is
+    the caller saying one of the owner's recipes names it.
     """
     if not _NAME.match(str(name)):
         return False
     try:
         with _LOCK:
+            if guest.active():
+                theirs = _read_guest()
+                row = theirs.get(name)
+                if row is None or not row.get("own"):
+                    return False
+                del theirs[name]
+                _write_guest(theirs)
+                if row.get("shared") or keep_file:
+                    return True
             data = _read_uploads()
             if name not in data:
                 return False
@@ -287,6 +371,11 @@ def _prune_uploads() -> None:
                     if (SOURCES_DIR / name).is_file()}
             if len(kept) != len(data):
                 _write_uploads(kept)
+            theirs = _read_guest()
+            left = {name: row for name, row in theirs.items()
+                    if (SOURCES_DIR / name).is_file()}
+            if len(left) != len(theirs):
+                _write_guest(left)
     except OSError as exc:
         log.warning("Could not tidy the uploads list: %s", exc)
 

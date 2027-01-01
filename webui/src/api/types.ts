@@ -337,6 +337,11 @@ export interface Session {
   /** One of our own licences rather than a customer's — the licence server's
    *  word. Shows admin-only controls (Pic drop); the API refuses them anyway. */
   isAdmin: boolean
+  /** Opened on the guest link: this browser sees only what it made, and the
+   *  server refuses what the UI leaves out. Optional for an older server. */
+  guest?: boolean
+  /** The owner's side of an app that has a guest link to manage. */
+  guestLink?: boolean
   /** Feature keys this licence grants. The nav renders from this. */
   features: string[]
 }
@@ -425,6 +430,14 @@ export interface PicdropStatus {
   error: string | null
 }
 
+/** 👥 The guest link (ember/web/guestlink.py). */
+export interface GuestLinkStatus {
+  running: boolean
+  /** The whole link, key included — only while open. */
+  link: string | null
+  error: string | null
+}
+
 // --------------------------------------------------------------- jobs
 
 export type MediaKind = 'image' | 'video'
@@ -478,6 +491,13 @@ export interface QueueJob {
   /** Frozen: waiting, but no worker takes it until it is released. Its
    *  place is 0. Optional so an older server still parses. */
   held?: boolean
+  /** Queued on the guest link. */
+  guest?: boolean
+  /** Whether this browser may stop it, or reorder it. Absent from an older
+   *  server means yes. False on the owner's jobs as a guest sees them, which
+   *  also come with no tab and no prompt. */
+  canCancel?: boolean
+  canMove?: boolean
 }
 
 export interface QueueSnapshot {
@@ -909,6 +929,11 @@ export interface ApiClient {
   /** Resolves once its server and tunnel are up — a few seconds. */
   startPicdrop(): Promise<PicdropStatus>
   stopPicdrop(): Promise<PicdropStatus>
+  // ── 👥 Guest link (the owner's side only) ──
+  getGuestLink(): Promise<GuestLinkStatus>
+  /** Resolves once its server and tunnel are up — a few seconds. */
+  startGuestLink(): Promise<GuestLinkStatus>
+  stopGuestLink(): Promise<GuestLinkStatus>
 }
 
 /** The trainer's settings, as ember/trainer/run.py DEFAULTS has them. */

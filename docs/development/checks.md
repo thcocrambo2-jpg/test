@@ -1,6 +1,6 @@
 # The checks
 
-For someone changing the code. Eight scripts under
+For someone changing the code. Nine scripts under
 [`scripts/`](../../scripts/), each guarding one thing nothing else in the
 repo notices. They have one shape in common: every defect they catch is
 one that a **successful build hides**. Nothing raises, nothing 500s, the
@@ -28,6 +28,7 @@ Then, from the repo root:
 $PY scripts/check_build_args.py
 $PY scripts/check_webui.py
 $PY scripts/check_routes.py
+$PY scripts/check_guest.py
 $PY scripts/check_schema.py --choices
 $PY scripts/golden.py --check
 $PY scripts/check_config.py
@@ -38,14 +39,14 @@ $PY scripts/check_docs.py
 On a Windows console add `PYTHONIOENCODING=utf-8`; several of them print
 the emoji that are part of the tab labels they check.
 
-Five of them are also `make check-args`, which both `make compile` and
+Six of them are also `make check-args`, which both `make compile` and
 `make release` depend on — so the Linux build refuses to run while any of
 them is unhappy. `make` is **WSL or POD** only; run the scripts directly
 on Windows.
 
 ```bash
 make check-args     # check_build_args, check_webui, check_routes,
-                    # check_config, check_imports
+                    # check_guest, check_config, check_imports
 ```
 
 Widening that one target, rather than giving each check its own
@@ -151,6 +152,26 @@ which is the half that catches a gate wired to the wrong key.
 ```bash
 $PY scripts/check_routes.py
 ```
+
+## check_guest.py
+
+**Guards:** that the [guest link](../features/guest-link.md) shows a guest
+their own work and nobody else's.
+
+It builds the real app with the guest link on, gives an owner and a guest
+uploads, jobs and files through the real routes and the real queue (only
+the generation is faked), and has the guest ask for each of the owner's by
+name. It also compares the gate's list with the routes that exist.
+
+**The silent failure:** a route that answers a guest with the owner's file.
+The page looks right to both of them, and nobody finds out until somebody
+guesses the address.
+
+**When it fails on a new route:** decide whether a guest needs it. If so,
+add it to `ROUTES` in `ember/web/guestlink.py` and try it in this script;
+if not, add it to `CLOSED` here.
+
+---
 
 ## check_schema.py
 

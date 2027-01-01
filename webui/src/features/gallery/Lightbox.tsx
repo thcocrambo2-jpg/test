@@ -110,7 +110,7 @@ export function Lightbox({
   const navigate = useNavigate()
   /* 🎬 Studio works on Gallery videos, so the Gallery feature grants it. */
   const { data: session } = useSession()
-  const canStudio = !session || session.features.includes('gallery')
+  const canStudio = !session || (session.features.includes('gallery') && !session.guest)
   const reuse = useReuse(item)
   const refine = useRefine(noRecipes ? undefined : item)
   const settings = useImageToken(item)

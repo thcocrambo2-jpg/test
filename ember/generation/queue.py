@@ -24,6 +24,19 @@ a ComfyUI instance of its own and on "comfy" when it shares one.
 Registering a lane starts its worker, and each is registered with the
 ComfyUI client that serves it so a running job can be interrupted.
 
+Guests
+------
+A job submitted on the guest link (ember/guest.py) is marked `guest`, and
+in each lane the guest's waiting jobs stand in front of all the owner's:
+submit, move and unfreeze all keep that order, so _claim needs no rule of
+its own. The running job is never touched. Freezing leaves guest jobs
+alone; it is the owner's pile that gets held.
+
+What a caller is told depends on who is asking, and that is decided here
+rather than in the routes. To a guest the owner's jobs are "Another job":
+enough to see there is a line, with no prompt, tab, output or error, and
+nothing they can cancel.
+
 Freezing
 --------
 Queue a pile of work, then start an experiment by hand, and every pause
@@ -45,13 +58,16 @@ picture: there is one GPU behind them.
 """
 
 import itertools
+import re
 import threading
 import time
 import uuid
 from dataclasses import dataclass, field
 from typing import Callable
 
+from ember import guest
 from ember.logs import log
+from ember.settings import GUEST_MAX_JOBS
 
 # Job states. QUEUED and RUNNING are the live ones; the other three are
 # terminal and differ only in what they tell the customer.
@@ -110,6 +126,8 @@ class Job:
     # Waiting, but frozen: no worker takes it until it is released. See
     # "Freezing" above. Only ever True while QUEUED.
     held: bool = False
+    # Submitted on the guest link. See "Guests" above.
+    guest: bool = False
     _stop: threading.Event = field(default_factory=threading.Event)
 
 
@@ -140,6 +158,12 @@ class JobView:
     # Frozen in the queue: waiting, but no worker will take it until it is
     # released. A held job has place 0.
     held: bool = False
+    # Submitted on the guest link.
+    guest: bool = False
+
+
+class GuestFull(Exception):
+    """The guest already has GUEST_MAX_JOBS unfinished jobs."""
 
 
 # One lock for everything. The critical sections are all "read or write a
@@ -228,11 +252,20 @@ def submit(*, lane: str, tab: str, tab_label: str, title: str,
         id=uuid.uuid4().hex[:12], lane=lane, tab=str(tab),
         tab_label=tab_label, title=title or "—",
         fn=fn, args=tuple(args), result_keys=tuple(result_keys),
+        guest=guest.active(),
     )
     with _WAKE:
+        if job.guest and sum(1 for j in _JOBS if j.guest
+                             and j.status not in FINISHED) >= GUEST_MAX_JOBS:
+            raise GuestFull(
+                "You have %d job(s) in the queue already. Wait for one to "
+                "finish, or cancel one." % GUEST_MAX_JOBS)
+        # The owner's first waiting job: behind every guest job, whoever is
+        # submitting. A guest's job always goes there.
         first = next((i for i, j in enumerate(_JOBS)
-                      if j.lane == lane and j.status == QUEUED), None)
-        if front and first is not None:
+                      if j.lane == lane and j.status == QUEUED
+                      and not j.guest), None)
+        if (front or job.guest) and first is not None:
             _JOBS.insert(first, job)
         else:
             _JOBS.append(job)
@@ -261,7 +294,7 @@ def cancel(job_id: str) -> str:
     which is why this says "stopping" rather than "stopped".
     """
     with _LOCK:
-        job = next((j for j in _JOBS if j.id == job_id), None)
+        job = next((j for j in _JOBS if j.id == job_id and _theirs(j)), None)
         if job is None:
             return "⚠️ That job is no longer in the queue."
         title = job.title
@@ -290,6 +323,16 @@ def cancel(job_id: str) -> str:
     return f"🛑 Stopping “{title}” …"
 
 
+def _theirs(job: Job) -> bool:
+    """Whether the caller may act on a job and see what is in it."""
+    return job.guest or not guest.active()
+
+
+def _owner_only() -> None:
+    if guest.active():
+        raise PermissionError("Only the owner can change the queue.")
+
+
 MOVES = ("top", "up", "down", "bottom")
 
 
@@ -310,7 +353,11 @@ def move(job_id: str, *, to: str | None = None,
     the finished history, and not another lane's order. _claim reads the
     same list under the same lock, so a move either lands before the
     worker looks or finds the job already started — never half of each.
+
+    Guest jobs stay in front: a move past the line between them and the
+    owner's stops at it.
     """
+    _owner_only()
     with _WAKE:
         job = next((j for j in _JOBS if j.id == job_id), None)
         if job is None:
@@ -332,7 +379,9 @@ def move(job_id: str, *, to: str | None = None,
                       "bottom": len(line)}[to]
         else:
             return f"⚠️ Unknown move: {to!r}."
-        target = max(0, min(len(line), target))
+        guests = sum(1 for j in line if j.guest)
+        low, high = (0, guests) if job.guest else (guests, len(line))
+        target = max(low, min(high, target))
         line.insert(target, job)
         # "Run next" on a frozen job is how one job is let out of the
         # freeze: it goes to the front and is no longer held. Any other
@@ -359,10 +408,13 @@ def freeze() -> str:
     """Hold every job waiting right now, in every lane. See "Freezing".
 
     Freezing again while frozen also holds whatever was queued since,
-    which is what the button means at that moment.
+    which is what the button means at that moment. Guest jobs are not
+    held.
     """
+    _owner_only()
     with _LOCK:
-        caught = [job for job in _JOBS if job.status == QUEUED and not job.held]
+        caught = [job for job in _JOBS if job.status == QUEUED
+                  and not job.held and not job.guest]
         for job in caught:
             job.held = True
             job.progress = "❄️ Frozen — waiting for the queue to unfreeze"
@@ -380,6 +432,7 @@ def unfreeze() -> str:
     move), with the ones queued during the freeze moved in front of the
     released ones. Within each group the order is kept.
     """
+    _owner_only()
     with _WAKE:
         held = [job for job in _JOBS if job.status == QUEUED and job.held]
         if not held:
@@ -407,6 +460,7 @@ def clear_finished() -> str:
     The galleries showing their images are untouched — a gallery keeps
     whatever it was last given — so this only tidies the list.
     """
+    _owner_only()
     with _LOCK:
         gone = [job for job in _JOBS if job.status in FINISHED]
         for job in gone:
@@ -447,12 +501,40 @@ def snapshot() -> tuple[int, list[JobView], int, int]:
 
     Oldest first, which is the order they will run in. Taken in one lock
     so the counts cannot disagree with the rows they are counting.
+
+    A guest is told of the owner's jobs only while they are in the line:
+    not the finished ones, and not the frozen ones, which hold nobody up.
     """
     with _LOCK:
+        jobs = [job for job in _JOBS if _theirs(job)
+                or (job.status not in FINISHED and not job.held)]
         return (_QUEUE_REVISION,
-                [_view(job) for job in _JOBS],
-                sum(1 for job in _JOBS if job.status == QUEUED),
-                sum(1 for job in _JOBS if job.status == RUNNING))
+                [_view(job) if _theirs(job) else _masked(job)
+                 for job in jobs],
+                sum(1 for job in jobs if job.status == QUEUED),
+                sum(1 for job in jobs if job.status == RUNNING))
+
+
+_STEP = re.compile(r"step \d+\s*/\s*\d+")
+
+
+def _masked(job: Job) -> JobView:
+    """One of the owner's jobs as a guest sees it. Caller holds _LOCK.
+
+    Built up from nothing rather than blanked out, so a field added to
+    JobView later stays at its default here instead of leaking. No tab
+    either: the browser files a job under its tab, and this one belongs on
+    none of theirs. Of the progress line only the step count is kept.
+    """
+    view = _view(job)
+    step = _STEP.search(job.progress) if job.status == RUNNING else None
+    return JobView(id=job.id, lane=job.lane, tab="", tab_label="Another job",
+                   title="—", status=job.status,
+                   progress=step.group(0) if step else
+                   "Running…" if job.status == RUNNING
+                   else "Waiting for its turn",
+                   submitted=job.submitted, place=view.place,
+                   revision=job.revision, eta=view.eta)
 
 
 def _view(job: Job) -> JobView:
@@ -476,7 +558,7 @@ def _view(job: Job) -> JobView:
                    tab_label=job.tab_label, title=job.title,
                    status=job.status, progress=job.progress,
                    submitted=job.submitted, place=place,
-                   revision=job.revision, held=job.held,
+                   revision=job.revision, held=job.held, guest=job.guest,
                    eta=(max(0.0, job.eta_at - time.time())
                         if job.status == RUNNING and job.eta_at is not None
                         else None))
@@ -504,7 +586,8 @@ def display_for(tab: str) -> tuple[str | None, int, dict | None]:
     """
     with _LOCK:
         for job in reversed(_JOBS):
-            if str(job.tab) == str(tab) and job.result is not None:
+            if (str(job.tab) == str(tab) and job.result is not None
+                    and _theirs(job)):
                 return job.id, job.revision, job.result
     return None, 0, None
 
@@ -520,7 +603,7 @@ def display_of(job_id: str, tab: str | None = None
     """
     with _LOCK:
         for job in _JOBS:
-            if job.id != job_id:
+            if job.id != job_id or not _theirs(job):
                 continue
             if tab is not None and str(job.tab) != str(tab):
                 return None, 0, None
@@ -539,7 +622,7 @@ def displays() -> list[tuple[str, str, int, dict]]:
     """
     with _LOCK:
         return [(job.id, str(job.tab), job.revision, job.result)
-                for job in _JOBS if job.result is not None]
+                for job in _JOBS if job.result is not None and _theirs(job)]
 
 
 def note_preset_saved(tab: str) -> int:

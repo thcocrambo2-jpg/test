@@ -53,13 +53,16 @@ from fastapi import (
 
 from ember.licensing import catalog as assets  # the route below is called catalog()
 from ember import features
+from ember import guest
 from ember.licensing import seat as licensing
 from ember.web import tabschema
 from ember.comfy.server import GPU_COUNT
 from ember.logs import log
+from ember.settings import GUEST_LINK
 from ember.web.routes import events
 from ember.web.routes import face_lora
 from ember.web.routes import library
+from ember.web.routes import guest as guest_routes
 from ember.web.routes import licence
 from ember.web.routes import media
 from ember.web.routes import picdrop
@@ -68,7 +71,8 @@ from ember.web.routes import studio
 from ember.web.routes import tabs
 from ember.web.routes import uploads
 from ember.web.routes.common import (
-    ALLOW_ANON, COOKIE, PREFIX, TOKEN, _is_https, require_auth,
+    ALLOW_ANON, COOKIE, GUEST_COOKIE, PREFIX, TOKEN, _is_guest_key,
+    _is_https, require_auth,
 )
 
 
@@ -101,6 +105,15 @@ def create_app() -> FastAPI:
         it — not the tunnel, not a proxy, not a Referer header.
         """
         supplied = str(body.get("token") or "")
+        if guest.active():
+            if not _is_guest_key(supplied):
+                raise HTTPException(401, "That access key is not for this app.")
+            response.set_cookie(
+                GUEST_COOKIE, supplied, httponly=True,
+                secure=_is_https(request), samesite="lax",
+                max_age=30 * 24 * 3600, path="/",
+            )
+            return {"ok": True}
         if not ALLOW_ANON and not (
                 supplied and secrets.compare_digest(supplied, TOKEN)):
             raise HTTPException(401, "That access key is not for this app.")
@@ -116,6 +129,9 @@ def create_app() -> FastAPI:
     def session():
         _plan_id, plan_name = licensing.plan()
         expires = licensing.expires_at()
+        visiting = guest.active()
+        if visiting:
+            plan_name = expires = None      # the owner's business
         return {
             "brand": "Ember",
             "tagline": "ComfyUI generation suite",
@@ -125,7 +141,12 @@ def create_app() -> FastAPI:
             # many tabs list it.
             "modelCount": len(assets.get().models),
             "gpuCount": GPU_COUNT,
-            "isAdmin": licensing.is_admin(),
+            "isAdmin": licensing.is_admin() and not visiting,
+            # Opened on the guest link: the UI leaves out what its gate
+            # refuses. And, for the owner, whether there is one to manage.
+            "guest": visiting,
+            "guestLink": (GUEST_LINK and licensing.is_admin()
+                          and not visiting),
             # Layer three: the navigation is built from this, so a tab
             # this licence does not grant is not merely unreachable, it is
             # never mentioned.
@@ -165,6 +186,7 @@ def create_app() -> FastAPI:
     library.register(api)
     face_lora.register(api)
     picdrop.register(api)
+    guest_routes.register(api)
     tabs._mount_tabs(api)
     events.register(api)
 

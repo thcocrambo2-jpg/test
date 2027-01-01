@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse
 from PIL import Image
 
 from ember import features
+from ember import guest
 from ember.web import gallery_index
 from ember.web import likes
 from ember.web import studio
@@ -117,7 +118,7 @@ def register(api: APIRouter) -> None:
         Registered above `/sources/{name}` so "all" is never taken for a
         name. It would not match one anyway, since names are hex digests.
         """
-        uses = recipes.source_use_counts()
+        uses = recipes.source_use_counts(guest_only=guest.active())
         items = []
         for name, at in sources.all_uploads():
             target = sources.path(name)
@@ -160,7 +161,9 @@ def register(api: APIRouter) -> None:
                 % MAX_BULK_DELETE)
         deleted, failed = 0, []
         for raw in names:
-            if sources.delete_upload(str(raw)):
+            if sources.delete_upload(
+                    str(raw), keep_file=guest.active()
+                    and recipes.owner_uses(str(raw))):
                 deleted += 1
             else:
                 failed.append(str(raw))
@@ -275,6 +278,9 @@ def register(api: APIRouter) -> None:
         paths = (gallery_index.list_images() if kind == "image"
                  else gallery_index.list_videos() if kind == "video"
                  else gallery_index.list_media())
+        if guest.active():
+            theirs = recipes.guest_keys()
+            paths = [p for p in paths if gallery_index._rel_key(p) in theirs]
         if liked:
             # _rel_key rather than key_for: the same spelling for anything
             # the index listed, without a resolve() per file in the tree.

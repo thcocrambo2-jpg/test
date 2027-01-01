@@ -33,6 +33,7 @@ For someone with the app in front of them.
 | [Ember Lite refine](features/ember-lite-refine.md) | A Z-Image realism pass over every result of the image tabs, and its prompt |
 | [Studio](features/studio.md) | Cut Gallery videos together on a timeline (trim, split, reorder, duplicate) and export one video |
 | [Pic drop](features/pic-drop.md) | A second link beside the app for uploading pictures and seeing only the outputs made from them, or liked |
+| [The guest link](features/guest-link.md) | The same app on a second link, for somebody who should see only their own uploads and outputs |
 | [Face LoRA](features/face-lora.md) | Train a face LoRA on the pod, try it, publish it privately to the pod's licence |
 
 ## The models

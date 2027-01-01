@@ -42,6 +42,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from ember import guest
+from ember.generation import recipes
 from ember.logs import log
 from ember.settings import OUTPUT_DIR
 
@@ -350,6 +352,10 @@ def safe_path(path) -> Path:
         target = Path(OUTPUT_DIR) / target
     target = target.resolve()
     target.relative_to(Path(OUTPUT_DIR).resolve())      # raises if outside
+    if guest.active() and not recipes.is_guest(target):
+        # Not theirs, or nobody knows whose: the same answer as a file
+        # that is not there.
+        raise ValueError("not a guest's file")
     if not target.name.lower().endswith(MEDIA_EXT):
         raise ValueError("not a generated output")
     return target

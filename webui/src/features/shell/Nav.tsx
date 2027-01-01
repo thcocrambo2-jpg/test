@@ -62,7 +62,12 @@ export function Nav() {
       ready: true,
     })),
     ...BESPOKE_TABS,
-  ].filter((item) => !granted || granted.includes(item.feature ?? item.key))
+  ].filter(
+    (item) =>
+      (!granted || granted.includes(item.feature ?? item.key)) &&
+      // Studio's projects are the owner's; the guest link does not serve it.
+      !(session?.guest && item.key === 'studio'),
+  )
 
   return (
     <nav className={s.nav}>
@@ -89,17 +94,19 @@ export function Nav() {
         )
       })}
 
-      <div className={s.navFoot}>
-        <NavLink
-          to="/pricing"
-          className={({ isActive }) => cx(s.navLink, isActive && s.navActive)}
-        >
-          <span className={s.navIcon} aria-hidden>
-            ✦
-          </span>
-          <span className={s.navLabel}>Plans &amp; features</span>
-        </NavLink>
-      </div>
+      {!session?.guest && (
+        <div className={s.navFoot}>
+          <NavLink
+            to="/pricing"
+            className={({ isActive }) => cx(s.navLink, isActive && s.navActive)}
+          >
+            <span className={s.navIcon} aria-hidden>
+              ✦
+            </span>
+            <span className={s.navLabel}>Plans &amp; features</span>
+          </NavLink>
+        </div>
+      )}
     </nav>
   )
 }

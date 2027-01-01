@@ -7,6 +7,7 @@ below and nowhere else, which is what makes `require_feature` unskippable.
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 
+from ember import guest
 from ember.web import gallery_index
 from ember.generation import queue as jobqueue
 from ember.licensing import presets
@@ -205,7 +206,9 @@ def _mount_tab(api: APIRouter, schema) -> None:
             raise HTTPException(400, "Send a `values` object.")
         preset = body.get("preset")
         preset = preset if isinstance(preset, str) else ""
-        front = body.get("next") is True
+        # A guest's jobs are already ahead of the owner's, and run in the
+        # order they were sent.
+        front = body.get("next") is True and not guest.active()
         try:
             view = queue_click(schema, raw, preset, front)
         except tabschema.Invalid as exc:
@@ -215,6 +218,8 @@ def _mount_tab(api: APIRouter, schema) -> None:
             raise HTTPException(422, str(exc))
         except PermissionError as exc:
             raise HTTPException(403, str(exc))
+        except jobqueue.GuestFull as exc:
+            raise HTTPException(429, str(exc))
         ahead = max(0, view.place - 1)
         return {
             "jobId": view.id,
@@ -299,9 +304,11 @@ def _recording(schema, values, kept=None, preset=""):
     tab_id = schema.tab_id
     label = schema.title()
     handler = schema.handler
+    # Read here, on the request: the worker thread serves nobody.
+    is_guest = guest.active()
 
     def run(*args):
-        recipes.begin(key, label, tab_id, fields, preset)
+        recipes.begin(key, label, tab_id, fields, preset, guest=is_guest)
         try:
             yield from handler(*args)
         finally:

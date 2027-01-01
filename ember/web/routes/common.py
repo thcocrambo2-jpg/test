@@ -18,7 +18,9 @@ from fastapi import HTTPException, Request
 from PIL import Image
 
 from ember import features
+from ember import guest
 from ember.web import gallery_index
+from ember.web import guestlink
 from ember.web import likes
 from ember.web import studio
 from ember.generation import queue as jobqueue
@@ -26,7 +28,7 @@ from ember.generation import recipes
 from ember.generation import ref_video
 from ember.generation import sources
 from ember.web import tabschema
-from ember.settings import TEMP_DIR, UI_REQUIRE_TOKEN
+from ember.settings import GUEST_LINK, TEMP_DIR, UI_KEY, UI_REQUIRE_TOKEN
 
 PREFIX = "/api/v1"
 
@@ -43,6 +45,11 @@ COOKIE = "ember_key"
 # written, so each browser stops presenting it after its next exchange.
 LEGACY_COOKIE = "krea2_key"
 
+# The guest link's own (ember/web/guestlink.py). A different name because
+# browsers keep one cookie jar per host whatever the port, and neither key
+# is any use on the other link.
+GUEST_COOKIE = "ember_guest_key"
+
 # The same token, presented as a header instead of a cookie. Nothing in
 # this repo sends either name — the browser uses the cookie — so both are
 # here for an external client that holds the token itself.
@@ -57,7 +64,10 @@ KEY_HEADERS = ("x-ember-key", "x-krea2-key")
 # the URL travels further than the people meant to use it: the tunnel
 # hostname is the only thing standing between a stranger and this app's
 # GPU while the gate is down.
-ALLOW_ANON = not UI_REQUIRE_TOKEN
+#
+# EMBER_GUEST_LINK closes it too: with a second person about, an owner's
+# link that asks for nothing would show them everything.
+ALLOW_ANON = not UI_REQUIRE_TOKEN and not GUEST_LINK
 
 # The app is served over a public tunnel URL, so the link cannot be the
 # access control. This per-process token is printed in the URL
@@ -67,7 +77,9 @@ ALLOW_ANON = not UI_REQUIRE_TOKEN
 # The fragment is the point. Fragments are never sent to servers, so the
 # token stays out of Cloudflare's logs, out of every proxy in between and
 # out of `Referer` headers. A query parameter would be in all three.
-TOKEN = secrets.token_urlsafe(32)
+#
+# EMBER_UI_KEY fixes it, for scripts that have to hold it across restarts.
+TOKEN = UI_KEY or secrets.token_urlsafe(32)
 
 # Uploads land here and are read once, at submit. Under TEMP_DIR because
 # that is already the ephemeral tree ember/comfy/server.py and the tunnel
@@ -81,6 +93,10 @@ UPLOADS.mkdir(parents=True, exist_ok=True)
 # the kept copy goes on the Recent uploads list (sources.py). Never an id
 # itself: `_upload_path` takes only alphanumeric ids, and this has a dot.
 OWN_SUFFIX = ".own"
+
+# Beside an upload that came in on the guest link. A guest can only submit
+# an id that has one.
+GUEST_SUFFIX = ".guest"
 
 
 # ─────────────────────────────────────────────────────────────── auth
@@ -107,6 +123,12 @@ def _authorised(request: Request) -> bool:
     itself than have a browser hold it. The query parameter is accepted
     **only** on the exchange route below, never here.
     """
+    if guest.active():
+        # Never anonymous, and never the owner's key: the two links do not
+        # open each other.
+        return any(_is_guest_key(value) for value in
+                   [request.cookies.get(GUEST_COOKIE)]
+                   + [request.headers.get(name) for name in KEY_HEADERS])
     if ALLOW_ANON:
         return True
     for name in (COOKIE, LEGACY_COOKIE):
@@ -118,6 +140,13 @@ def _authorised(request: Request) -> bool:
         if header and secrets.compare_digest(header, TOKEN):
             return True
     return False
+
+
+def _is_guest_key(value) -> bool:
+    """Whether `value` is the open guest link's key. Nothing is while it is
+    closed."""
+    return bool(value and guestlink.KEY
+                and secrets.compare_digest(value.encode(), guestlink.KEY.encode()))
 
 
 def require_auth(request: Request) -> None:
@@ -155,7 +184,9 @@ def _upload_path(upload_id: str) -> Path:
     if not upload_id or not upload_id.isalnum():
         raise HTTPException(400, "That is not an upload id.")
     path = UPLOADS / upload_id
-    if not path.is_file():
+    if not path.is_file() or (
+            guest.active()
+            and not (UPLOADS / (upload_id + GUEST_SUFFIX)).exists()):
         raise HTTPException(
             400, "That upload has expired — choose the file again."
         )
@@ -279,7 +310,10 @@ def _keep_one(upload_id: str) -> str | None:
     except Exception:                            # noqa: BLE001
         return None
     name = sources.keep(path, fmt)
-    if name and (UPLOADS / (upload_id + OWN_SUFFIX)).exists():
+    own = (UPLOADS / (upload_id + OWN_SUFFIX)).exists()
+    if name and guest.active():
+        sources.note_guest(name, own)
+    if name and own:
         sources.note_upload(name)
     return name
 
@@ -484,6 +518,12 @@ def _queue_json() -> dict:
             "submitted": row.submitted, "place": row.place,
             "revision": row.revision,
             "held": row.held,
+            # Queued on the guest link; the owner's drawer says so.
+            "guest": row.guest,
+            # Whether whoever is asking may stop it, and reorder it. The
+            # queue module refuses regardless; this is what the UI draws.
+            "canCancel": row.guest or not guest.active(),
+            "canMove": not guest.active(),
             # Seconds left, or null — see eta.py. Rounded: the browser
             # counts down between snapshots itself.
             "eta": None if row.eta is None else round(row.eta, 1),
